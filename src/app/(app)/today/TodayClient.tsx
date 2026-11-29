@@ -1,16 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { OCCASIONS, type Occasion } from "@/lib/today/candidates";
 import type { RecommendationView } from "@/lib/today/recommend";
 import { Button, ButtonLink, Card, Checkbox, ChipButton, ChipGroup, EmptyState, Notice, OutfitCardSkeleton } from "@/components/ui";
 import { whereAmI } from "@/lib/here";
+import { HOURS, LAST_KEY, parseLast, type Hour } from "@/lib/today/last";
 import RecommendationCards, { RecWeather } from "./RecommendationCards";
 
 const FAILED = "Couldn't pick outfits just now. Try again in a minute.";
-
-type Hour = "morning" | "midday" | "evening";
-const HOURS: Hour[] = ["morning", "midday", "evening"];
 
 /** One line that says what the current picks were made for. */
 function summarize(occasion: Occasion, hours: Hour[], indoorCold: boolean, tomorrow: boolean) {
@@ -33,6 +31,28 @@ export default function TodayClient({ initial, closetSize, planned = false }: { 
   // With picks in hand the controls fold into a summary, so the outfits come first.
   const [editing, setEditing] = useState(!initial && !planned);
   const controlsId = useId();
+  // Last run's choices on this device: with them the first screen is one tap.
+  const [remembered, setRemembered] = useState(false);
+
+  useEffect(() => {
+    let last = null;
+    try {
+      last = parseLast(localStorage.getItem(LAST_KEY));
+    } catch {
+      /* storage blocked: start from the defaults */
+    }
+    if (!last) return;
+    const l = last;
+    Promise.resolve().then(() => {
+      if (!initial) setOccasion(l.occasion);
+      setHours(l.hours);
+      setIndoorCold(l.indoorCold);
+      setRemembered(true);
+      if (!initial && !planned) setEditing(false);
+    });
+    // Read once on mount; later changes come from the person.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const toggleHour = (h: Hour) => setHours((xs) => (xs.includes(h) ? xs.filter((x) => x !== h) : [...xs, h]));
 
@@ -50,9 +70,17 @@ export default function TodayClient({ initial, closetSize, planned = false }: { 
       if (!res.ok || !body.recommendation) throw new Error(typeof body.detail === "string" ? body.detail : FAILED);
       setRec(body.recommendation);
       setEditing(false);
+      setRemembered(true);
+      try {
+        localStorage.setItem(LAST_KEY, JSON.stringify({ occasion, hours, indoorCold }));
+      } catch {
+        /* storage blocked: nothing to remember */
+      }
     } catch (e) {
       // A network failure throws a TypeError with a browser message: show our line instead.
       setError(e instanceof Error && !(e instanceof TypeError) ? e.message : FAILED);
+      // The error shows in the full form, which a one-tap run from the summary row skipped.
+      setEditing(true);
     } finally {
       setLoading(false);
     }
@@ -63,7 +91,19 @@ export default function TodayClient({ initial, closetSize, planned = false }: { 
       {/* Nothing to pick from yet: the empty state below is the only action. */}
       <div className={"space-y-3" + (!rec && closetSize < 3 ? " hidden" : "")}>
         {rec && <RecWeather rec={rec} />}
-        {!rec && !editing ? (
+        {!rec && !editing && remembered ? (
+          <div className="flex items-center justify-between gap-3 rounded-control bg-inset py-1.5 pl-4 pr-1.5">
+            <p className="min-w-0 text-sm text-stone-700">{planned ? "Not feeling it? Get three other outfits." : summarize(occasion, hours, indoorCold, false)}</p>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button type="button" variant="quiet" size="sm" aria-expanded={false} aria-controls={controlsId} onClick={() => setEditing(true)} disabled={loading}>
+                Change
+              </Button>
+              <Button type="button" variant={planned ? "quiet" : "primary"} size="sm" onClick={run} disabled={loading} aria-busy={loading}>
+                {loading ? "Picking…" : "Pick outfits"}
+              </Button>
+            </div>
+          </div>
+        ) : !rec && !editing ? (
           <div className="flex items-center justify-between gap-3 rounded-control bg-inset py-1.5 pl-4 pr-1.5">
             <p className="min-w-0 text-sm text-stone-700">Not feeling it? Get three other outfits.</p>
             <Button type="button" variant="quiet" size="sm" aria-expanded={false} onClick={() => setEditing(true)}>

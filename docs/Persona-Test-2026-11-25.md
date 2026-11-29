@@ -20,10 +20,9 @@ Method: read the code for every route under `src/app/(app)`, the API routes, log
 4. Magic link lands on Today, same as the code. (built)
 5. Feedback label "Felt like a costume" becomes "Felt off". (built)
 6. Help and contact link at the bottom of Profile. (built)
-7. Remember last occasion and hours so Today is one tap. (not built, Parked)
+7. Remember last occasion and hours so Today is one tap. (built 2026-11-28, per device)
 
 ## Parked
-- Remember last occasion and hours on Today.
 - Push-notification opt-in prompt during setup (needs permission UX design).
 - Setup step for sizes and brands (needs Profile redesign).
 - Privacy/legal page, landing promise copy, daily usage limits on try-on/selfie, waitlist invite flow: owned by another branch.
