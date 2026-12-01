@@ -6,6 +6,7 @@ import { saveItem, setItemPhoto, type ItemInput } from "./actions";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/closet/compress";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
+import { PageDropOverlay, usePageDrop } from "@/lib/page-drop";
 import { Button, Card, Chip, ChipButton, ChipGroup, Field, Input, Notice, Select, Thumb } from "@/components/ui";
 import {
   CATEGORIES,
@@ -128,9 +129,7 @@ export default function ItemForm({ initial, itemId, imagePath: initialPath, imag
   const [imagePath, setImagePath] = useState<string | null>(initialPath);
   const [imageUrl, setImageUrl] = useState<string | null>(initialUrl);
   const [uploading, setUploading] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const dragDepth = useRef(0);
   const [v, setV] = useState<ItemFormValues>(initial);
   const [note, setNote] = useState<string | null>(tagNote ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -237,42 +236,14 @@ export default function ItemForm({ initial, itemId, imagePath: initialPath, imag
     return () => document.removeEventListener("paste", onPaste);
   }, []);
 
-  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
-  const dropProps = {
-    onDragEnter: (e: React.DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      dragDepth.current += 1;
-      setDragging(true);
-    },
-    onDragOver: (e: React.DragEvent) => {
-      if (hasFiles(e)) e.preventDefault();
-    },
-    onDragLeave: (e: React.DragEvent) => {
-      if (!hasFiles(e)) return;
-      dragDepth.current = Math.max(0, dragDepth.current - 1);
-      if (dragDepth.current === 0) setDragging(false);
-    },
-    onDrop: (e: React.DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      dragDepth.current = 0;
-      setDragging(false);
-      void attachPhoto(e.dataTransfer.files[0]);
-    },
-  };
+  // Drop an image anywhere on the page, the same way paste works.
+  const dragging = usePageDrop((f) => void attachRef.current(f));
 
   const subs = SUBCATEGORIES[v.category] ?? [];
 
   return (
-    <div className={"relative space-y-4 " + (dragging ? "rounded-card ring-2 ring-stone-900 ring-offset-8 ring-offset-ground" : "")} {...dropProps}>
-      {dragging && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center rounded-card bg-stone-900/10 pt-10">
-          <Chip tone="overlay" size="md">
-            Drop to {imagePath ? "replace the" : "add a"} photo
-          </Chip>
-        </div>
-      )}
+    <div className="space-y-4">
+      {dragging && <PageDropOverlay label={`Drop to ${imagePath ? "replace the" : "add a"} photo`} />}
       <input
         ref={fileRef}
         type="file"

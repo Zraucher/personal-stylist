@@ -80,7 +80,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         {/* The garment leads. Its name is the heading right above, so the image needs no alt text. */}
         <div className="mx-auto w-full max-w-[360px] sm:max-w-none">
           <Thumb src={imageUrl} alt="" item={item} size="fill" />
-          {!item.image_path && <p className="mt-2 text-center text-xs text-stone-500">No photo yet. Add one under Edit details.</p>}
+          {!item.image_path && <p className="mt-2 text-center text-xs text-stone-500">No photo yet. Drop one on the page, paste it, or add one under Edit details.</p>}
           {item.image_path && imageUrl && <PhotoCutout id={item.id} path={item.image_path} url={imageUrl} />}
         </div>
         <div className="min-w-0 space-y-4">

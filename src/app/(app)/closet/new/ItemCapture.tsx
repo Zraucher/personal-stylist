@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/closet/compress";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { makeCutout } from "@/lib/closet/make-cutout";
+import { PageDropOverlay, usePageDrop } from "@/lib/page-drop";
 import { Button, Card, Chip, Notice, Thumb } from "@/components/ui";
 import ItemForm, { EMPTY_VALUES, applyTags, requestTags, type ItemFormValues } from "../ItemForm";
 
@@ -73,6 +74,9 @@ export default function ItemCapture() {
     }
   };
 
+  // Only while picking: once the form shows, its own page drop takes over.
+  const dragging = usePageDrop((f) => void handleFile(f), phase === "pick");
+
   if (phase === "form") {
     return <ItemForm initial={initial} imagePath={imagePath} imageUrl={previewUrl} tagNote={note} />;
   }
@@ -82,6 +86,7 @@ export default function ItemCapture() {
 
   return (
     <div className="space-y-4">
+      {dragging && <PageDropOverlay label="Drop to add this piece" />}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => handleFile(e.target.files?.[0])} />
       <input ref={libraryRef} type="file" accept="image/*" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => handleFile(e.target.files?.[0])} />
 
