@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { overDailyLimit, recordSpend } from "@/lib/ai/budget";
+import { LIMIT_MESSAGE, TRYON_USD } from "@/lib/ai/cost";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { DAILY_TRYONS, tryOnPath, tryOnPrompt, tryOnSteps, type TryOnPiece } from "@/lib/tryon/steps";
 
@@ -49,6 +51,7 @@ export async function POST(req: NextRequest) {
   const today = new Date().toISOString().slice(0, 10);
   if ((done ?? []).filter((f) => (f.created_at ?? "").startsWith(today)).length >= DAILY_TRYONS)
     return fail(`That's ${DAILY_TRYONS} try-ons today. More tomorrow.`, 429);
+  if (await overDailyLimit()) return fail(LIMIT_MESSAGE, 429);
 
   const urls = await Promise.all([body, ...steps.map((s) => s.path)].map((p) => signed(supabase, p)));
   if (urls.some((u) => !u)) return fail("Couldn't open one of the photos. Try again.", 500);
@@ -59,6 +62,7 @@ export async function POST(req: NextRequest) {
   }).catch(() => null);
   const json = (await res?.json().catch(() => null)) as { images?: Array<{ url?: string }> } | null;
   const made = json?.images?.[0]?.url;
+  if (res?.ok) await recordSpend(TRYON_USD);
   if (!res?.ok || !made) {
     console.error("tryon failed", res?.status, JSON.stringify(json).slice(0, 300));
     return fail("We couldn't make the picture this time. Try again, or try a clearer full-body photo.", 502);

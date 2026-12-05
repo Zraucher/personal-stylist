@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     if (err instanceof AiError) {
-      const map = { unavailable: [503, "scoring_unavailable"], rate_limited: [429, "rate_limited"], refused: [422, "could_not_score"], failed: [502, "scoring_failed"] } as const;
+      const map = { unavailable: [503, "scoring_unavailable"], rate_limited: [429, "rate_limited"], refused: [422, "could_not_score"], failed: [502, "scoring_failed"], limit: [429, "ai_limit"] } as const;
       const [status, error] = map[err.code];
       return NextResponse.json({ error }, { status });
     }

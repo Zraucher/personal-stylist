@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { AiError, aiAvailable, blobToImage } from "@/lib/ai/claude";
 import { tagImage } from "@/lib/ai/tag";
+import { LIMIT_MESSAGE } from "@/lib/ai/cost";
 import { loadStyleContext } from "@/lib/profile/context";
 import { runScorecard } from "@/lib/scorecard/run";
 import { deltaE, lexiconHex } from "@/lib/scorecard/rules";
@@ -29,6 +30,7 @@ function plainHeadline(h: string): string {
 
 /** Plain lines for the model errors; the raw message never reaches the page. */
 function aiDetail(code: string): string {
+  if (code === "limit") return LIMIT_MESSAGE;
   if (code === "rate_limited") return "We're busy right now. Try again in a minute.";
   if (code === "unavailable") return "Reviews are off right now. Try again later.";
   return "Couldn't review this product. Try again.";
@@ -170,7 +172,7 @@ export async function POST(request: NextRequest) {
     if (error) return NextResponse.json({ error: "save_failed", detail: SAVE_FAILED }, { status: 500 });
     return NextResponse.json({ item: row });
   } catch (e) {
-    if (e instanceof AiError) return NextResponse.json({ error: e.code, detail: aiDetail(e.code) }, { status: e.code === "rate_limited" ? 429 : 502 });
+    if (e instanceof AiError) return NextResponse.json({ error: e.code, detail: aiDetail(e.code) }, { status: e.code === "rate_limited" || e.code === "limit" ? 429 : 502 });
     throw e;
   }
 }

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { AiError, aiAvailable, aiErrorStatus, blobToImage } from "@/lib/ai/claude";
 import { readSelfie } from "@/lib/ai/selfie";
+import { LIMIT_MESSAGE } from "@/lib/ai/cost";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ skin: r.skin, undertone: r.undertone, hair: r.hair, eyes: r.eyes, warning: r.warning });
   } catch (err) {
     if (err instanceof AiError) console.error("color-selfie", err.code, err.message.slice(0, 300));
-    if (err instanceof AiError) return NextResponse.json({ error: "We couldn't read that photo. Try again, or answer the questions." }, { status: aiErrorStatus(err) });
+    if (err instanceof AiError) return NextResponse.json({ error: err.code === "limit" ? LIMIT_MESSAGE : "We couldn't read that photo. Try again, or answer the questions." }, { status: aiErrorStatus(err) });
     throw err;
   }
 }

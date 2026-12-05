@@ -2,6 +2,8 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
+import { overDailyLimit, recordSpend } from "./budget";
+import { callCost, LIMIT_MESSAGE } from "./cost";
 
 // One place for structured Claude calls. Judgment-heavy work (scorecards, haul
 // reviews, tagging) uses the strongest model; picking from prepared candidates
@@ -12,7 +14,7 @@ export const MODELS = {
   bulk: "claude-haiku-5-5",
 } as const;
 
-export type AiErrorCode = "unavailable" | "rate_limited" | "refused" | "failed";
+export type AiErrorCode = "unavailable" | "rate_limited" | "refused" | "failed" | "limit";
 export class AiError extends Error {
   code: AiErrorCode;
   constructor(code: AiErrorCode, message: string) {
@@ -35,7 +37,9 @@ export async function structured<S extends z.ZodType>(opts: {
   maxTokens?: number;
 }): Promise<z.infer<S>> {
   if (!aiAvailable()) throw new AiError("unavailable", "ANTHROPIC_API_KEY is not set");
+  if (await overDailyLimit()) throw new AiError("limit", LIMIT_MESSAGE);
   const client = new Anthropic();
+  const model = opts.model ?? MODELS.judge;
   const content: Anthropic.ContentBlockParam[] = [
     ...(opts.images ?? []).map(
       (img): Anthropic.ContentBlockParam => ({ type: "image", source: { type: "base64", media_type: img.mediaType, data: img.data } })
@@ -44,12 +48,13 @@ export async function structured<S extends z.ZodType>(opts: {
   ];
   try {
     const response = await client.messages.parse({
-      model: opts.model ?? MODELS.judge,
+      model,
       max_tokens: opts.maxTokens ?? 3000,
       system: opts.system,
       messages: [{ role: "user", content }],
       output_config: { format: zodOutputFormat(opts.schema) },
     });
+    await recordSpend(callCost(model, response.usage));
     if (response.stop_reason === "refusal" || !response.parsed_output) throw new AiError("refused", "No usable answer");
     return response.parsed_output as z.infer<S>;
   } catch (err) {
@@ -68,5 +73,5 @@ export async function blobToImage(blob: Blob): Promise<ImagePart> {
 }
 
 export function aiErrorStatus(e: AiError): number {
-  return e.code === "unavailable" ? 503 : e.code === "rate_limited" ? 429 : e.code === "refused" ? 422 : 502;
+  return e.code === "unavailable" ? 503 : e.code === "rate_limited" || e.code === "limit" ? 429 : e.code === "refused" ? 422 : 502;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { LIMIT_MESSAGE } from "@/lib/ai/cost";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveItem, setItemPhoto, type ItemInput } from "./actions";
@@ -103,6 +104,8 @@ export async function requestTags(path: string): Promise<{ tags?: NonNullable<Ta
       return { message: "Photo reading is off right now. Fill in the details yourself." };
     case "rate_limited":
       return { message: "We're busy right now. Try again in a minute, or fill in the details yourself." };
+    case "ai_limit":
+      return { message: `${LIMIT_MESSAGE} Fill in the details yourself for now.` };
     case "unauthorized":
       return { message: "You're signed out. Sign in again to save this." };
     case "forbidden":

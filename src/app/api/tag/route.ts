@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ tags });
   } catch (err) {
     if (err instanceof AiError) {
-      const map = { unavailable: [503, "tagging_unavailable"], rate_limited: [429, "rate_limited"], refused: [422, "could_not_tag"], failed: [502, "tagging_failed"] } as const;
+      const map = { unavailable: [503, "tagging_unavailable"], rate_limited: [429, "rate_limited"], refused: [422, "could_not_tag"], failed: [502, "tagging_failed"], limit: [429, "ai_limit"] } as const;
       const [status, error] = map[err.code];
       return NextResponse.json({ error }, { status });
     }
