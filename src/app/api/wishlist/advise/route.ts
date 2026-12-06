@@ -5,6 +5,8 @@ import { loadStyleContext } from "@/lib/profile/context";
 import { buildAdvice, webReviews } from "@/lib/retail/advice";
 import { appendPrice, lowestPrice, type PricePoint } from "@/lib/retail/price";
 import { scrapeProduct } from "@/lib/retail/scrape";
+import { overDailyLimit } from "@/lib/ai/budget";
+import { limitMessage } from "@/lib/ai/cost";
 
 export const maxDuration = 60;
 
@@ -25,6 +27,9 @@ export async function POST(request: NextRequest) {
 
   const { data: row } = await supabase.from("wishlist_candidates").select("*").eq("id", parsed.data.id).eq("user_id", user.id).maybeSingle();
   if (!row) return NextResponse.json({ error: "not_found", detail: "That product isn't here anymore. Refresh the page." }, { status: 404 });
+
+  // Over the cap the answer would be a rule-of-thumb guess with no review search behind it: don't save that as advice.
+  if (await overDailyLimit()) return NextResponse.json({ error: "ai_limit", detail: limitMessage() }, { status: 429 });
 
   const [fresh, ctx, { data: m }] = await Promise.all([
     scrapeProduct(row.url as string).catch(() => null),

@@ -25,4 +25,8 @@ export function callCost(model: string, u: Usage): number {
 export const TRYON_USD = 0.08;
 
 export const AI_DAILY_USD = 20;
-export const LIMIT_MESSAGE = "You've used today's AI allowance. It resets at midnight UTC.";
+/** The cap resets at midnight UTC; say it as hours from now, which is right in every timezone. */
+export function limitMessage(now = new Date()): string {
+  const h = Math.ceil((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()) / 3_600_000);
+  return `You've used today's AI allowance. It resets in ${h <= 1 ? "under an hour" : `about ${h} hours`}.`;
+}

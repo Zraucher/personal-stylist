@@ -33,7 +33,7 @@ function heuristic(text: string, todayIdx: number) {
   const named = days.findIndex((d) => t.includes(d));
   const dayOffset = /tomorrow/.test(t) ? 1 : named >= 0 ? (named - todayIdx + 7) % 7 : 0;
   const hours = /sunset|evening|night|dinner/.test(t) ? (["evening"] as const) : /morning/.test(t) ? (["morning"] as const) : (["morning", "midday", "evening"] as const);
-  return { dayOffset, hours: [...hours], tempF: temp ? Number(temp[1]) : null, occasion, formalityMin: null as number | null, formalityMax: null as number | null, indoorCold: /casino|a\/c|air condition|cold office/.test(t), exclude, mustInclude: [] as string[] };
+  return { dayOffset, hours: [...hours], tempF: temp ? Number(temp[1]) : null, occasion, formalityMin: null as number | null, formalityMax: null as number | null, indoorCold: /casino|a\/c|air condition|cold office/.test(t), exclude, mustInclude: [...t.matchAll(/my ((?:[a-z-]+ ){0,2}[a-z-]+)/g)].map((m) => m[1]) };
 }
 
 export async function POST(request: NextRequest) {

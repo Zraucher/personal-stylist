@@ -1,4 +1,4 @@
-import { MODELS, aiAvailable } from "@/lib/ai/claude";
+import { AiError, MODELS, aiAvailable } from "@/lib/ai/claude";
 import { tagImage } from "@/lib/ai/tag";
 import type { loadStyleContext } from "@/lib/profile/context";
 import { scorePalette } from "@/lib/scorecard/rules";
@@ -15,8 +15,10 @@ export async function paletteFields(p: { name: string | null; imageUrl: string |
         { model: MODELS.bulk, hint: p.name ?? undefined }
       );
       colors = t.colors;
-    } catch {
-      /* keep the listed color */
+    } catch (e) {
+      // Over the daily cap: leave it unchecked so the palette pass reads it once the cap resets.
+      if (e instanceof AiError && e.code === "limit") return { colors, palette_status: null, palette_reason: null };
+      /* otherwise keep the listed color */
     }
   }
   const palette = scorePalette({ name: p.name, subcategory: null, colors, pattern: null, material: null, construction: [] }, ctx.scoreColor);

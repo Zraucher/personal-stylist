@@ -1,5 +1,6 @@
 import "server-only";
-import { paidFetch } from "@/lib/ai/budget";
+import { overDailyLimit, paidFetch } from "@/lib/ai/budget";
+import { limitMessage } from "@/lib/ai/cost";
 import { lookup } from "node:dns/promises";
 import { strategyFor } from "./strategies";
 
@@ -29,7 +30,7 @@ export type ScrapedProduct = {
 };
 
 export class ScrapeError extends Error {
-  code: "bad_url" | "blocked" | "not_product" | "failed";
+  code: "bad_url" | "blocked" | "not_product" | "failed" | "limit";
   constructor(code: ScrapeError["code"], message: string) {
     super(message);
     this.code = code;
@@ -299,6 +300,8 @@ export async function scrapeProduct(raw: string): Promise<ScrapedProduct> {
     const parsed = parseProductHtml(html, u.toString());
     if (parsed.imageUrl) return { ...parsed, source };
   }
+  // The paid reader was skipped for the cap: say so instead of blaming the store.
+  if (!sawPage && (await overDailyLimit())) throw new ScrapeError("limit", `${limitMessage()} Upload a screenshot tomorrow, or try the link then.`);
   throw new ScrapeError(
     sawPage ? "not_product" : "blocked",
     sawPage

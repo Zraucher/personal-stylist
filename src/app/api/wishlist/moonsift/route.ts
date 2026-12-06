@@ -55,9 +55,14 @@ export async function POST(request: NextRequest) {
       items.push(...(await listItems(uid, c.id, MAX_ITEMS - items.length)).map((it) => ({ ...it, source })));
     }
 
-    // shortcut: reads up to 1000 existing rows (PostgREST default), page it if wishlists grow past that.
-    const { data: mine } = await supabase.from("wishlist_candidates").select("url").eq("user_id", user.id);
-    const seen = new Set((mine ?? []).map((r) => r.url as string));
+    // Only the links being imported, so a long wishlist can't push past the 1000-row read limit.
+    const links = [...new Set(items.map((it) => cleanLink(it.url)).filter((u): u is string => !!u))];
+    // In batches of 50: up to 500 links would make one request URL too long.
+    const seen = new Set<string>();
+    for (let i = 0; i < links.length; i += 50) {
+      const { data: mine } = await supabase.from("wishlist_candidates").select("url").eq("user_id", user.id).in("url", links.slice(i, i + 50));
+      for (const r of mine ?? []) seen.add(r.url as string);
+    }
     let skipped = 0;
     let failed = 0;
     const rows = [];

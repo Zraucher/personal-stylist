@@ -140,7 +140,7 @@ export default function RecommendationCards({ rec, showWeather = true }: { rec: 
       {rec.relaxed && rec.picks.length > 0 && (
         <Notice tone="info">Nothing in your closet fully fits this, so these are the closest matches. Add one of the pieces below and the picks get closer.</Notice>
       )}
-      {rec.picks.length === 0 && <p className="text-sm text-stone-600">Nothing in your closet fits this yet. Add a piece below or change where you&rsquo;re going.</p>}
+      {rec.picks.length === 0 && <p className="text-sm text-stone-600">Nothing in your closet fits this yet. Add a piece or change the details.</p>}
       <p role="status" aria-live="polite" className="sr-only">
         {announce}
       </p>

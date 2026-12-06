@@ -39,6 +39,8 @@ function plainHeadline(h: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+class LimitError extends Error {}
+
 export default function HaulReview({ haulId, initial }: { haulId: string; initial: HaulItemView[] }) {
   const [items, setItems] = useState<HaulItemView[]>(initial);
   const [urls, setUrls] = useState("");
@@ -70,6 +72,7 @@ export default function HaulReview({ haulId, initial }: { haulId: string; initia
     const res = await fetch("/api/haul/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ haulId, ...payload }) });
     const body = await res.json().catch(() => ({}));
     if (res.status === 401) throw new Error(SIGNED_OUT);
+    if (res.status === 429) throw new LimitError(body.detail || "You've used today's AI allowance.");
     if (!res.ok || !body.item) throw new Error(body.detail || "Couldn't review this product. Try again.");
     const row = body.item as Record<string, unknown>;
     const view = toView(row, preview ?? (row.source_image_url as string | null) ?? null);
@@ -88,6 +91,13 @@ export default function HaulReview({ haulId, initial }: { haulId: string; initia
         await q.run();
         setJobs((j) => j.filter((x) => x.key !== q.key));
       } catch (e) {
+        if (e instanceof LimitError) {
+          // Over the cap every later one would fail the same way: stop and say it once.
+          const left = new Set(queue.map((x) => x.key));
+          setJobs((j) => j.filter((x) => !left.has(x.key)));
+          setError(e.message);
+          break;
+        }
         setJobs((j) => j.map((x) => (x.key === q.key ? { ...x, state: "error", error: e instanceof Error ? e.message : "Try again." } : x)));
       }
     }
@@ -182,7 +192,7 @@ export default function HaulReview({ haulId, initial }: { haulId: string; initia
           <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
             Upload screenshots
           </Button>
-          <span className="text-xs text-stone-500">or drop or paste screenshots anywhere</span>
+          <span className="hidden text-xs text-stone-500 [@media(pointer:fine)]:inline">or drop or paste screenshots anywhere</span>
           <input
             ref={fileRef}
             type="file"

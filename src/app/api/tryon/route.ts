@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { overDailyLimit, recordSpend } from "@/lib/ai/budget";
-import { LIMIT_MESSAGE, TRYON_USD } from "@/lib/ai/cost";
+import { limitMessage, TRYON_USD } from "@/lib/ai/cost";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { DAILY_TRYONS, tryOnPath, tryOnPrompt, tryOnSteps, type TryOnPiece } from "@/lib/tryon/steps";
 
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   const today = new Date().toISOString().slice(0, 10);
   if ((done ?? []).filter((f) => (f.created_at ?? "").startsWith(today)).length >= DAILY_TRYONS)
     return fail(`That's ${DAILY_TRYONS} try-ons today. More tomorrow.`, 429);
-  if (await overDailyLimit()) return fail(LIMIT_MESSAGE, 429);
+  if (await overDailyLimit()) return fail(limitMessage(), 429);
 
   const urls = await Promise.all([body, ...steps.map((s) => s.path)].map((p) => signed(supabase, p)));
   if (urls.some((u) => !u)) return fail("Couldn't open one of the photos. Try again.", 500);

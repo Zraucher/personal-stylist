@@ -138,7 +138,7 @@ export default async function ProfilePage() {
         }}
       />
 
-      <AppCard emailAlerts={(profile?.email_alerts as boolean | undefined) ?? true} />
+      <AppCard emailAlerts={(profile?.email_alerts as boolean | undefined) ?? true} notifyPrompted={profile?.notify_prompted === true} />
       </ProfileEditing>
 
       <SecurityCard />

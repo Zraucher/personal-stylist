@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { AiError, aiAvailable, blobToImage } from "@/lib/ai/claude";
 import { tagImage } from "@/lib/ai/tag";
-import { LIMIT_MESSAGE } from "@/lib/ai/cost";
+import { limitMessage } from "@/lib/ai/cost";
+import { overDailyLimit } from "@/lib/ai/budget";
 import { loadStyleContext } from "@/lib/profile/context";
 import { runScorecard } from "@/lib/scorecard/run";
 import { deltaE, lexiconHex } from "@/lib/scorecard/rules";
@@ -30,7 +31,7 @@ function plainHeadline(h: string): string {
 
 /** Plain lines for the model errors; the raw message never reaches the page. */
 function aiDetail(code: string): string {
-  if (code === "limit") return LIMIT_MESSAGE;
+  if (code === "limit") return limitMessage();
   if (code === "rate_limited") return "We're busy right now. Try again in a minute.";
   if (code === "unavailable") return "Reviews are off right now. Try again later.";
   return "Couldn't review this product. Try again.";
@@ -50,6 +51,8 @@ export async function POST(request: NextRequest) {
   const { data: haul } = await supabase.from("hauls").select("id, retailer").eq("id", body.haulId).eq("user_id", user.id).maybeSingle();
   if (!haul) return NextResponse.json({ error: "not_found", detail: "That haul isn't here anymore. Go back to Shop and start a new one." }, { status: 404 });
   if (!aiAvailable()) return NextResponse.json({ error: "unavailable", detail: "Reviews are off right now. Try again later." }, { status: 503 });
+  // Before scraping or uploading anything: over the cap the review can't finish, so don't leave a stray photo behind.
+  if (await overDailyLimit()) return NextResponse.json({ error: "ai_limit", detail: limitMessage() }, { status: 429 });
 
   let imagePath: string;
   let product: Awaited<ReturnType<typeof scrapeProduct>> | null = null;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { aiAvailable } from "@/lib/ai/claude";
+import { overDailyLimit } from "@/lib/ai/budget";
 import { loadStyleContext } from "@/lib/profile/context";
 import { paletteFields } from "@/lib/retail/candidate";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +16,7 @@ export async function POST() {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "unauthorized", detail: "You're signed out. Sign in again." }, { status: 401 });
   // Without the photo reader every item would score "unknown" and never be re-read, so wait for the key instead.
-  if (!aiAvailable()) return NextResponse.json({ updated: [], remaining: 0 });
+  if (!aiAvailable() || (await overDailyLimit())) return NextResponse.json({ updated: [], remaining: 0 });
 
   const { data: rows, count } = await supabase
     .from("wishlist_candidates")
@@ -34,6 +35,7 @@ export async function POST() {
     const res = results[i];
     // A failed read still gets a status so the item isn't retried forever.
     const f = res.status === "fulfilled" ? res.value : { colors: [], palette_status: "unknown", palette_reason: "Couldn't read this photo's colors." };
+    if (f.palette_status === null) continue; // hit the cap mid-batch: try again after it resets
     const { error } = await supabase.from("wishlist_candidates").update(f).eq("id", rows[i].id).eq("user_id", user.id);
     if (!error) updated.push({ id: rows[i].id as string, ...f });
   }

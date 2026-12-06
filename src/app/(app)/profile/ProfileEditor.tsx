@@ -315,6 +315,7 @@ export function MeasurementsCard({ data }: { data: MeasurementsData }) {
   const e = useEditor<MeasurementsData>("measurements", data, (v) => saveMeasurements(v));
   return (
     <Card
+      id="fit"
       title="Measurements (inches)"
       editing={e.editing}
       locked={e.locked}

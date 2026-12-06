@@ -1,6 +1,6 @@
 "use client";
 
-import { LIMIT_MESSAGE } from "@/lib/ai/cost";
+import { limitMessage } from "@/lib/ai/cost";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveItem, setItemPhoto, type ItemInput } from "./actions";
@@ -105,7 +105,7 @@ export async function requestTags(path: string): Promise<{ tags?: NonNullable<Ta
     case "rate_limited":
       return { message: "We're busy right now. Try again in a minute, or fill in the details yourself." };
     case "ai_limit":
-      return { message: `${LIMIT_MESSAGE} Fill in the details yourself for now.` };
+      return { message: `${limitMessage()} Fill in the details yourself for now.` };
     case "unauthorized":
       return { message: "You're signed out. Sign in again to save this." };
     case "forbidden":
@@ -282,7 +282,12 @@ export default function ItemForm({ initial, itemId, imagePath: initialPath, imag
               }
             />
           </button>
-          {!imageUrl && <p className="text-center text-xs text-stone-500">Drop, paste or click to add</p>}
+          {!imageUrl && (
+            <p className="text-center text-xs text-stone-500">
+              <span className="[@media(pointer:fine)]:hidden">Tap to add a photo</span>
+              <span className="hidden [@media(pointer:fine)]:inline">Drop, paste or click to add</span>
+            </p>
+          )}
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <Field label="Name">

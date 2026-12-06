@@ -1,6 +1,6 @@
 "use client";
 
-import { LIMIT_MESSAGE } from "@/lib/ai/cost";
+import { limitMessage } from "@/lib/ai/cost";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { markBenchmark, recordAgreement } from "./scorecard-actions";
@@ -47,7 +47,6 @@ const VERDICT: Record<ScorecardRow["verdict"], { label: string; tone: ChipTone }
 const ERRORS: Record<string, string> = {
   scoring_unavailable: "Reviews are off right now. Try again later.",
   rate_limited: "We're busy right now. Try again in a minute.",
-  ai_limit: LIMIT_MESSAGE,
   could_not_score: "We couldn't read this photo. Retake it and try again.",
   image_not_found: "The photo is missing. Upload it again under Edit details.",
   unauthorized: "You're signed out. Sign in again to save this.",
@@ -87,7 +86,7 @@ export default function ScorecardPanel({ itemId, hasImage, initial, initialAnswe
         setCard(body.scorecard);
         setJustScored(true);
       }
-      else setError(ERRORS[body.error ?? ""] ?? "Couldn't review this piece. Try again.");
+      else setError(body.error === "ai_limit" ? limitMessage() : ERRORS[body.error ?? ""] ?? "Couldn't review this piece. Try again.");
     } catch {
       setError("Couldn't review this piece. Check your connection and try again.");
     }

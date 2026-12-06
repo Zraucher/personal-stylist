@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { overDailyLimit, recordSpend } from "./budget";
-import { callCost, LIMIT_MESSAGE } from "./cost";
+import { callCost, limitMessage } from "./cost";
 
 // One place for structured Claude calls. Judgment-heavy work (scorecards, haul
 // reviews, tagging) uses the strongest model; picking from prepared candidates
@@ -37,7 +37,7 @@ export async function structured<S extends z.ZodType>(opts: {
   maxTokens?: number;
 }): Promise<z.infer<S>> {
   if (!aiAvailable()) throw new AiError("unavailable", "ANTHROPIC_API_KEY is not set");
-  if (await overDailyLimit()) throw new AiError("limit", LIMIT_MESSAGE);
+  if (await overDailyLimit()) throw new AiError("limit", limitMessage());
   const client = new Anthropic();
   const model = opts.model ?? MODELS.judge;
   const content: Anthropic.ContentBlockParam[] = [

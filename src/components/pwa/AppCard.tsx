@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, Card, Checkbox, SectionTitle } from "@/components/ui";
-import { saveEmailAlerts, sendTestEmail } from "@/app/(app)/profile/actions";
+import { saveEmailAlerts, sendTestEmail, skipNotifications } from "@/app/(app)/profile/actions";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 type Prefs = { morning: boolean; prices: boolean; votes: boolean };
@@ -16,7 +16,7 @@ const b64ToBytes = (b64: string) => {
 };
 
 /** "Get the app" and notification switches, on the Profile page. */
-export default function AppCard({ emailAlerts }: { emailAlerts: boolean }) {
+export default function AppCard({ emailAlerts, notifyPrompted }: { emailAlerts: boolean; notifyPrompted: boolean }) {
   const [installEvt, setInstallEvt] = useState<BIPEvent | null>(null);
   const [standalone, setStandalone] = useState(false);
   const [ios, setIos] = useState(false);
@@ -26,6 +26,7 @@ export default function AppCard({ emailAlerts }: { emailAlerts: boolean }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [email, setEmail] = useState(emailAlerts);
+  const [skipped, setSkipped] = useState(notifyPrompted);
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -125,7 +126,7 @@ export default function AppCard({ emailAlerts }: { emailAlerts: boolean }) {
   };
 
   return (
-    <Card as="section" className="space-y-4">
+    <Card as="section" id="notifications" className="scroll-mt-20 space-y-4">
       <div className="space-y-2">
         <SectionTitle>The app</SectionTitle>
         {standalone ? (
@@ -149,8 +150,14 @@ export default function AppCard({ emailAlerts }: { emailAlerts: boolean }) {
 
       <div className="space-y-3 border-t border-line pt-4">
         <h3 className="font-display text-base font-bold">Notifications</h3>
+        {!endpoint && (
+          <p className="text-sm text-stone-600">One note each morning with your outfit for the weather, plus the votes and price drops you choose below. Nothing else, and you can turn it off any time.</p>
+        )}
         {!push.supported ? (
-          <p className="text-sm text-stone-600">{ios && !standalone ? "Add valette to your home screen first, then turn notifications on here." : "This browser doesn't support notifications."}</p>
+          <>
+            <p className="text-sm text-stone-600">{ios && !standalone ? "Add valette to your home screen first, then turn notifications on here." : "This browser doesn't support notifications."}</p>
+            {!skipped && <NotNow onDone={(msg) => (msg ? setNote(msg) : setSkipped(true))} />}
+          </>
         ) : !push.configured ? (
           <p className="text-sm text-stone-600">Notifications are coming soon. In the meantime, new votes and price drops show at the top of Today.</p>
         ) : (
@@ -165,6 +172,7 @@ export default function AppCard({ emailAlerts }: { emailAlerts: boolean }) {
                   {busy ? "Turning on…" : "Turn on notifications"}
                 </Button>
               )}
+              {!endpoint && !skipped && <NotNow onDone={(msg) => (msg ? setNote(msg) : setSkipped(true))} />}
             </div>
             <div className="flex flex-col items-start gap-0.5">
               {(
@@ -211,5 +219,25 @@ export default function AppCard({ emailAlerts }: { emailAlerts: boolean }) {
         </p>
       </div>
     </Card>
+  );
+}
+
+function NotNow({ onDone }: { onDone: (error: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      type="button"
+      variant="quiet"
+      size="sm"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        const r = await skipNotifications();
+        setBusy(false);
+        onDone(r.ok ? null : r.error);
+      }}
+    >
+      Not now
+    </Button>
   );
 }

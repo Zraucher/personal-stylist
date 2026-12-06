@@ -221,6 +221,16 @@ export async function sendTestEmail(): Promise<Result> {
   return sent ? { ok: true } : { ok: false, error: "The email didn't send. Try again later." };
 }
 
+/** "Not now" on morning notifications: the setup step stops asking. */
+export async function skipNotifications(): Promise<Result> {
+  const { supabase, user } = await currentUser();
+  if (!user) return { ok: false, error: SIGNED_OUT };
+  const { error } = await supabase.from("profiles").update({ notify_prompted: true }).eq("id", user.id);
+  if (error) return { ok: false, error: SAVE_FAILED };
+  revalidatePath("/today");
+  return { ok: true };
+}
+
 export async function saveEmailAlerts(on: boolean): Promise<Result> {
   const { supabase, user } = await currentUser();
   if (!user) return { ok: false, error: SIGNED_OUT };

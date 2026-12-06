@@ -9,6 +9,7 @@ import { GapsTile, GapsTileFallback } from "./Tools";
 import { signedImageUrls } from "@/lib/closet/images";
 import { isoDaysAgo } from "@/lib/time";
 import { setupSteps } from "@/lib/profile/setup";
+import { pushConfigured } from "@/lib/push/send";
 import { ensureDailyOutfit } from "@/lib/today/daily-server";
 
 type PlannedItem = { id: string; name: string; url: string | null; hex: string | null; category: string | null; subcategory: string | null; colors: Array<{ name: string; hex?: string }> };
@@ -40,8 +41,8 @@ export default async function TodayPage() {
   const uid = user!.id;
 
   // Everything that doesn't need the person's local date, in one round trip.
-  const [{ data: prof }, { data: latest }, { count: closetSize }, { data: color }, { data: photos }, { data: answered }, sourced, { data: watched }, { data: asks }] = await Promise.all([
-    supabase.from("profiles").select("timezone, location").eq("id", uid).maybeSingle(),
+  const [{ data: prof }, { data: latest }, { count: closetSize }, { data: color }, { data: photos }, { data: answered }, sourced, { data: watched }, { data: asks }, { data: fit }, { count: brandCount }, { count: pushCount }] = await Promise.all([
+    supabase.from("profiles").select("timezone, location, notify_prompted").eq("id", uid).maybeSingle(),
     supabase.from("recommendations").select("id").eq("user_id", uid).eq("kind", "today").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("closet_items").select("id", { count: "exact", head: true }).eq("user_id", uid).neq("status", "gone"),
     supabase.from("color_profiles").select("season_label, best_colors").eq("user_id", uid).maybeSingle(),
@@ -51,6 +52,9 @@ export default async function TodayPage() {
     supabase.from("closet_items").select("name, category, subcategory, source_image_url", { count: "exact" }).eq("user_id", uid).is("image_path", null).not("source_image_url", "is", null).neq("status", "gone").limit(1),
     supabase.from("wishlist_candidates").select("name, image_url, price, first_price").eq("user_id", uid).eq("watch", true),
     supabase.from("second_opinions").select("id, seen_at, created_at").eq("user_id", uid).gt("created_at", isoDaysAgo(30)),
+    supabase.from("measurements").select("height_in, inseam_in, chest_bust_in, waist_in, hips_in, sizing_notes").eq("user_id", uid).maybeSingle(),
+    supabase.from("brands").select("id", { count: "exact", head: true }).eq("user_id", uid),
+    supabase.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", uid),
   ]);
 
   const tz = (prof?.timezone as string | null) ?? null;
@@ -92,7 +96,11 @@ export default async function TodayPage() {
   const newVotes = (votes ?? []).filter((v) => (v.created_at as string) > (lastSeen.get(v.opinion_id as string) ?? "")).length;
 
   const size = closetSize ?? 0;
-  const steps = setupSteps({ location: (prof?.location as string | null) ?? null, closetSize: size, hasPalette: !!(color?.season_label || (Array.isArray(color?.best_colors) && color.best_colors.length)) });
+  const steps = setupSteps({ location: (prof?.location as string | null) ?? null, closetSize: size, hasPalette: !!(color?.season_label || (Array.isArray(color?.best_colors) && color.best_colors.length)),
+    hasFit: (brandCount ?? 0) > 0 || (!!fit && Object.values(fit).some((v) => v != null && v !== "")),
+    // No push keys on the server means nothing to turn on, so the step is skipped.
+    alertsDecided: !pushConfigured() || (pushCount ?? 0) > 0 || prof?.notify_prompted === true,
+  });
   const src = (path: unknown) => (typeof path === "string" ? urls[path] ?? null : null);
   const firstSourced = sourced.data?.[0];
   const attention = attentionItems({

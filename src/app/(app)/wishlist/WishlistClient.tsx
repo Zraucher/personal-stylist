@@ -30,6 +30,8 @@ export type CandidateView = {
   listPrice: number | null;
   targetPrice: number | null;
   lowest: number | null;
+  /** When a price was last actually read (not just tried). */
+  priceReadAt?: string | null;
   advice: Advice | null;
 };
 type Need = { id: string; label: string; season: string | null; status: string };
@@ -147,7 +149,7 @@ export default function WishlistClient({ wishes, candidates, needs, prefill }: {
         if (!b.remaining) return;
       }
     };
-    if (candidates.some((c) => c.watch)) void drain<{ id: string; price: number | null }>("/api/wishlist/prices", (u) => (u.price != null ? { price: u.price } : {}));
+    if (candidates.some((c) => c.watch)) void drain<{ id: string; price: number | null; history?: Array<{ at: string }> }>("/api/wishlist/prices", (u) => (u.price != null ? { price: u.price, priceReadAt: u.history?.at(-1)?.at ?? null } : {}));
     if (candidates.some((c) => c.paletteStatus == null && c.imageUrl))
       void drain<{ id: string; colors: CandidateView["colors"]; palette_status: string; palette_reason: string }>("/api/wishlist/palette", (u) => ({ colors: u.colors, paletteStatus: u.palette_status, paletteReason: u.palette_reason }));
     return () => {
@@ -280,7 +282,12 @@ export default function WishlistClient({ wishes, candidates, needs, prefill }: {
               {outPal && <Chip tone="outline">outside your palette</Chip>}
             </div>
           )}
-          {!drop && c.watch && <p className="text-stone-500">{c.targetPrice != null && !atTarget ? `Watching for $${c.targetPrice.toFixed(2)}` : "Watching the price"}</p>}
+          {!drop && c.watch && (
+            <p className="text-stone-500">
+              {c.targetPrice != null && !atTarget ? `Watching for $${c.targetPrice.toFixed(2)}` : "Watching the price"}
+              {c.priceReadAt && <span suppressHydrationWarning>{` · price from ${new Date(c.priceReadAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}</span>}
+            </p>
+          )}
           {c.advice && <AdviceNote a={c.advice} />}
           <div className="mt-auto space-y-1.5 pt-2">
             <div className="flex flex-wrap gap-1.5">
@@ -296,6 +303,11 @@ export default function WishlistClient({ wishes, candidates, needs, prefill }: {
                   Save
                 </Button>
               )}
+              {c.price != null && (
+                <ChipButton selected={c.watch} onClick={() => toggleWatch(c)}>
+                  {c.watch ? "Watching price" : "Watch price"}
+                </ChipButton>
+              )}
             </div>
             <details className="group">
               <summary className={summaryClass}>
@@ -305,11 +317,6 @@ export default function WishlistClient({ wishes, candidates, needs, prefill }: {
               <div className="flex flex-wrap gap-1.5 pt-1.5">
                 {c.paletteReason && <p className="basis-full text-xs leading-relaxed text-stone-600">{c.paletteReason}</p>}
                 {drop && <p className="basis-full text-xs text-stone-600">Down since you started watching.</p>}
-                {c.price != null && (
-                  <ChipButton selected={c.watch} onClick={() => toggleWatch(c)}>
-                    {c.watch ? "Watching price" : "Watch price"}
-                  </ChipButton>
-                )}
                 {c.lowest != null && c.price != null && c.lowest < c.price && <p className="basis-full text-xs text-stone-600">Lowest we&apos;ve seen: ${c.lowest.toFixed(2)}.</p>}
                 {c.price != null && (
                   <form
