@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/closet/compress";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
+import { PageDropOverlay, usePageDrop } from "@/lib/page-drop";
 import { PHOTO_GROUPS } from "@/lib/profile/photo-slots";
 import { removePhotoSlot, savePhotoSlot } from "./actions";
 import { Card, Chip, ConfirmButton, Notice, SectionTitle } from "@/components/ui";
@@ -95,14 +96,19 @@ export default function ProfilePhotos({ urls }: Props) {
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, [active]);
+  // A drop off the frames goes into the selected one; without one it is ignored (the browser won't open it).
+  const dragging = usePageDrop((fs) => {
+    if (active) void uploadRef.current(active, fs[0]);
+  });
 
   const src = (slot: string) => local[slot] ?? urls[slot];
 
   return (
     <Card as="section" className="space-y-3">
+      {dragging && active && <PageDropOverlay label="Drop into the selected frame" />}
       <SectionTitle>Photos of you</SectionTitle>
       <p className="text-sm leading-relaxed text-stone-600">Private photos for future outfit mock-ups. A plain background and fitted clothes work best.</p>
-      <p className="hidden text-xs text-stone-500 [@media(pointer:fine)]:block">Click a frame to choose a photo, drop a file on it, or select it and paste.</p>
+      <p className="hidden text-xs text-stone-500 [@media(pointer:fine)]:block">Click a frame to choose a photo, drop a file on it, or select it and then paste or drop anywhere.</p>
       {error && <Notice tone="error">{error}</Notice>}
 
       <input

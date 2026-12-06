@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/closet/compress";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
+import { PageDropOverlay, usePageDrop } from "@/lib/page-drop";
 import { deleteHaul, deleteHaulItem, setHaulItemStatus } from "../actions";
 import { CHECK_MARK, verdictLabel, type CheckStatus } from "@/lib/verdict";
 import { Button, Card, Chip, ChipButton, ChipLink, ConfirmButton, EmptyState, Field, Notice, Skeleton, Swatch, Textarea, Thumb, buttonClass, type ChipTone } from "@/components/ui";
@@ -44,7 +45,6 @@ export default function HaulReview({ haulId, initial }: { haulId: string; initia
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
-  const [over, setOver] = useState(false);
   const running = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -146,6 +146,7 @@ export default function HaulReview({ haulId, initial }: { haulId: string; initia
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, []);
+  const over = usePageDrop((fs) => addFilesRef.current(fs));
 
   const mark = async (id: string, status: "purchased" | "returned" | "passed" | "considering") => {
     const r = await setHaulItemStatus(id, status);
@@ -166,22 +167,10 @@ export default function HaulReview({ haulId, initial }: { haulId: string; initia
 
   return (
     <div className="space-y-6">
+      {over && <PageDropOverlay label="Drop screenshots to review" />}
       <section
         aria-label="Add products"
         className={"space-y-3 rounded-card bg-card p-4 transition-shadow duration-200 ease-soft sm:p-5 " + (over ? "ring-2 ring-stone-900" : "ring-1 ring-line")}
-        onDragOver={(e) => {
-          if (!Array.from(e.dataTransfer.types).includes("Files")) return;
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          addFiles(e.dataTransfer.files);
-        }}
       >
         <Field label="Product links" srOnly>
           <Textarea value={urls} onChange={(e) => setUrls(e.target.value)} rows={3} placeholder="Paste product links, one per line" />
@@ -193,7 +182,7 @@ export default function HaulReview({ haulId, initial }: { haulId: string; initia
           <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
             Upload screenshots
           </Button>
-          <span className="text-xs text-stone-500">{over ? "Drop to review" : "or drop or paste screenshots here"}</span>
+          <span className="text-xs text-stone-500">or drop or paste screenshots anywhere</span>
           <input
             ref={fileRef}
             type="file"

@@ -75,7 +75,7 @@ export default function ItemCapture() {
   };
 
   // Only while picking: once the form shows, its own page drop takes over.
-  const dragging = usePageDrop((f) => void handleFile(f), phase === "pick");
+  const dragging = usePageDrop((fs) => void handleFile(fs[0]), phase === "pick");
 
   if (phase === "form") {
     return <ItemForm initial={initial} imagePath={imagePath} imageUrl={previewUrl} tagNote={note} />;

@@ -240,7 +240,7 @@ export default function ItemForm({ initial, itemId, imagePath: initialPath, imag
   }, []);
 
   // Drop an image anywhere on the page, the same way paste works.
-  const dragging = usePageDrop((f) => void attachRef.current(f));
+  const dragging = usePageDrop((fs) => void attachRef.current(fs[0]));
 
   const subs = SUBCATEGORIES[v.category] ?? [];
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { paidFetch } from "@/lib/ai/budget";
 
 // Product search for sourcing. Firecrawl search when its key is set, otherwise
 // DuckDuckGo's HTML results. Either way only product-looking links are kept.
@@ -14,13 +15,15 @@ async function viaFirecrawl(query: string, limit: number): Promise<SearchHit[] |
   const key = process.env.FIRECRAWL_API_KEY;
   if (!key) return null;
   try {
-    const r = await fetch("https://api.firecrawl.dev/v1/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ query, limit }),
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!r.ok) return null;
+    const r = await paidFetch(() =>
+      fetch("https://api.firecrawl.dev/v1/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ query, limit }),
+        signal: AbortSignal.timeout(20000),
+      })
+    );
+    if (!r?.ok) return null;
     const b = (await r.json()) as { data?: Array<{ url?: string; title?: string }> };
     return (b.data ?? []).filter((d) => d.url).map((d) => ({ url: d.url!, title: d.title ?? d.url! }));
   } catch {

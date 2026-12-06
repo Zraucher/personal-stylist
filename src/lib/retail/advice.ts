@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { MODELS, aiAvailable, structured } from "@/lib/ai/claude";
+import { paidFetch } from "@/lib/ai/budget";
 import { describeStyle, type StyleContext } from "@/lib/profile/context";
 import { priceDrop, saleOff } from "./price";
 import { sizingSignal } from "./sizing";
@@ -114,13 +115,15 @@ export async function webReviews(name: string | null, brand: string | null): Pro
   const key = process.env.FIRECRAWL_API_KEY;
   if (!key || !name) return [];
   try {
-    const r = await fetch("https://api.firecrawl.dev/v1/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ query: `${brand ?? ""} ${name} reviews sizing fit`.trim(), limit: 6 }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!r.ok) return [];
+    const r = await paidFetch(() =>
+      fetch("https://api.firecrawl.dev/v1/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ query: `${brand ?? ""} ${name} reviews sizing fit`.trim(), limit: 6 }),
+        signal: AbortSignal.timeout(15000),
+      })
+    );
+    if (!r?.ok) return [];
     const b = (await r.json()) as { data?: Array<{ description?: string }> };
     return (b.data ?? []).map((d) => d.description?.trim().slice(0, 400) ?? "").filter((t) => t.length > 40);
   } catch {

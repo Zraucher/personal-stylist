@@ -1,4 +1,5 @@
 import "server-only";
+import { paidFetch } from "@/lib/ai/budget";
 import { lookup } from "node:dns/promises";
 import { strategyFor } from "./strategies";
 
@@ -251,13 +252,15 @@ async function viaFirecrawl(u: URL): Promise<string | null> {
   const key = process.env.FIRECRAWL_API_KEY;
   if (!key) return null;
   try {
-    const r = await fetch("https://api.firecrawl.dev/v1/scrape", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ url: u.toString(), formats: ["rawHtml"], onlyMainContent: false }),
-      signal: AbortSignal.timeout(30000),
-    });
-    if (!r.ok) return null;
+    const r = await paidFetch(() =>
+      fetch("https://api.firecrawl.dev/v1/scrape", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ url: u.toString(), formats: ["rawHtml"], onlyMainContent: false }),
+        signal: AbortSignal.timeout(30000),
+      })
+    );
+    if (!r?.ok) return null;
     const b = (await r.json()) as { data?: { rawHtml?: string; html?: string } };
     return b.data?.rawHtml ?? b.data?.html ?? null;
   } catch {

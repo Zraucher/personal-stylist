@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { asUser } from "@/lib/ai/budget";
 import { localDate } from "@/lib/today/weather";
 import { localHour } from "@/lib/time";
 import { pushConfigured, pushToUser } from "@/lib/push/send";
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
   let pushes = 0;
   for (let i = 0; i < due.length; i += 10) {
     if (Date.now() - started > 270_000) break;
-    const sent = await Promise.allSettled(due.slice(i, i + 10).map(morning));
+    const sent = await Promise.allSettled(due.slice(i, i + 10).map((u) => asUser(u, () => morning(u))));
     for (const r of sent) {
       if (r.status === "fulfilled") pushes += r.value;
       else console.error("morning push failed", r.reason);

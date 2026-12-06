@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scrapeProduct } from "@/lib/retail/scrape";
+import { asUser } from "@/lib/ai/budget";
 import { appendPrice, priceCheckDue, priceNews, type PricePoint } from "@/lib/retail/price";
 import { pushConfigured, pushToUser } from "@/lib/push/send";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
   for (let i = 0; i < due.length; i += 5) {
     if (Date.now() - started > 200_000) break;
     const batch = due.slice(i, i + 5);
-    const results = await Promise.allSettled(batch.map((r) => scrapeProduct(r.url as string)));
+    const results = await Promise.allSettled(batch.map((r) => asUser(r.user_id as string, () => scrapeProduct(r.url as string))));
     for (let k = 0; k < batch.length; k++) {
       const r = batch[k];
       const res = results[k];

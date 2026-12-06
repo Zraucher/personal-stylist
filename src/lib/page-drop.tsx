@@ -6,14 +6,15 @@ import { Chip } from "@/components/ui";
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
 /**
- * Drop an image anywhere on the page to hand it to `onFile` (like paste, the page is the target, so a drop
- * on a photo or a folded section still lands). Returns whether a file is being dragged over the page.
+ * Drop images anywhere on the page to hand them to `onFiles` (like paste, the page is the target, so a drop
+ * on a photo or a folded section still lands). A drop an element already handled (preventDefault) is left
+ * alone. Returns whether a file is being dragged over the page.
  */
-export function usePageDrop(onFile: (file: File) => void, enabled = true) {
+export function usePageDrop(onFiles: (files: File[]) => void, enabled = true) {
   const [dragging, setDragging] = useState(false);
-  const onFileRef = useRef(onFile);
+  const onFilesRef = useRef(onFiles);
   useEffect(() => {
-    onFileRef.current = onFile;
+    onFilesRef.current = onFiles;
   });
 
   useEffect(() => {
@@ -37,11 +38,12 @@ export function usePageDrop(onFile: (file: File) => void, enabled = true) {
     };
     const drop = (e: DragEvent) => {
       if (!hasFiles(e)) return;
-      e.preventDefault();
       depth = 0;
       setDragging(false);
-      const file = Array.from(e.dataTransfer?.files ?? []).find((f) => f.type.startsWith("image/"));
-      if (file) onFileRef.current(file);
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith("image/"));
+      if (files.length) onFilesRef.current(files);
     };
     document.addEventListener("dragenter", enter);
     document.addEventListener("dragover", over);
