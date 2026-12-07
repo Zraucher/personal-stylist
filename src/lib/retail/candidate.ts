@@ -28,5 +28,5 @@ export async function paletteFields(p: { name: string | null; imageUrl: string |
 /** The wishlist_candidates columns for a scraped product: photo colors read, then checked against the palette. */
 export async function candidateFields(p: ScrapedProduct, ctx: Awaited<ReturnType<typeof loadStyleContext>>) {
   const pal = await paletteFields(p, ctx);
-  return { url: p.url, name: p.name, brand: p.brand, image_url: p.imageUrl, price: p.price, currency: p.currency, ...pal, list_price: p.listPrice ?? null, rating: p.rating ?? null, review_count: p.reviewCount ?? null };
+  return { url: p.url, name: p.name, brand: p.brand, image_url: p.imageUrl, price: p.price, price_read_at: p.price != null ? new Date().toISOString() : null, currency: p.currency, ...pal, list_price: p.listPrice ?? null, rating: p.rating ?? null, review_count: p.reviewCount ?? null };
 }

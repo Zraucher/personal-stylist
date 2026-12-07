@@ -126,13 +126,15 @@
   letter-spacing: -0.02em;
 }
 
-/* Minimum touch target: 24px everywhere, 44px on touch screens. */
+/* Minimum touch target: 24px everywhere, 44px on touch screens.
+   The touch floor is !important on purpose: size utilities like min-h-9 sit later in the
+   generated CSS and silently won, leaving 36px buttons on phones. */
 @utility tap {
   min-height: 24px;
   min-width: 24px;
   @media (pointer: coarse) {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: 44px !important;
+    min-width: 44px !important;
   }
 }
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { loadStyleContext } from "@/lib/profile/context";
 import { buildAdvice, webReviews } from "@/lib/retail/advice";
-import { appendPrice, lowestPrice, type PricePoint } from "@/lib/retail/price";
+import { appendPrice, firstReadBaseline, lowestPrice, type PricePoint } from "@/lib/retail/price";
 import { scrapeProduct } from "@/lib/retail/scrape";
 import { overDailyLimit } from "@/lib/ai/budget";
 import { limitMessage } from "@/lib/ai/cost";
@@ -77,7 +77,9 @@ export async function POST(request: NextRequest) {
   );
 
   const patch: Record<string, unknown> = { advice, advised_at: at, rating, review_count: reviewCount };
-  if (fresh?.price != null) Object.assign(patch, { price, list_price: listPrice, price_checked_at: at, price_history: appendPrice(history, fresh.price, at) });
+  const baseline = firstReadBaseline(history, row.source as string | null, fresh?.price ?? null);
+  if (baseline != null) patch.first_price = baseline;
+  if (fresh?.price != null) Object.assign(patch, { price, list_price: listPrice, price_checked_at: at, price_read_at: at, price_history: appendPrice(history, fresh.price, at) });
   const { data: saved, error } = await supabase.from("wishlist_candidates").update(patch).eq("id", row.id).eq("user_id", user.id).select("*").single();
   if (error) return NextResponse.json({ error: "save_failed", detail: "Couldn't save the review. Try again." }, { status: 500 });
   return NextResponse.json({ candidate: saved });

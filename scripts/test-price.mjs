@@ -1,7 +1,7 @@
 // Price watch helpers: node --test scripts/test-price.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendPrice, priceCheckDue, priceDrop } from "../src/lib/retail/price.ts";
+import { appendPrice, firstReadBaseline, priceCheckDue, priceDrop } from "../src/lib/retail/price.ts";
 import { searchColors } from "../src/lib/retail/synonyms.ts";
 
 test("a drop counts only when it is real money", () => {
@@ -29,4 +29,11 @@ test("checks are due after 12 hours", () => {
 test("search colors use one word per color family", () => {
   const out = searchColors(["black", "onyx", "midnight black", "deep navy (Total Eclipse)", "white"], 3);
   assert.deepEqual(out, ["black", "deep navy", "white"]);
+});
+
+test("an imported price gives way to the first store read", () => {
+  assert.equal(firstReadBaseline([], "Moonsift · Blazers", 139), 139);
+  assert.equal(firstReadBaseline([{ at: "2026-11-30T00:00:00Z", price: 139 }], "Moonsift · Blazers", 120), null);
+  assert.equal(firstReadBaseline([], null, 139), null);
+  assert.equal(firstReadBaseline([], "Moonsift · Blazers", null), null);
 });

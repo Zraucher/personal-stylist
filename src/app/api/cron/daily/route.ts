@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scrapeProduct } from "@/lib/retail/scrape";
 import { asUser } from "@/lib/ai/budget";
-import { appendPrice, priceCheckDue, priceNews, type PricePoint } from "@/lib/retail/price";
+import { appendPrice, firstReadBaseline, priceCheckDue, priceNews, type PricePoint } from "@/lib/retail/price";
 import { pushConfigured, pushToUser } from "@/lib/push/send";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
 import { priceAlertEmail, unsubscribeSig } from "@/lib/email/alerts";
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   // 1. Prices: everything watched and due, oldest check first, bounded per run.
   const { data: watched } = await admin
     .from("wishlist_candidates")
-    .select("id, user_id, url, name, price, first_price, target_price, price_checked_at, price_history")
+    .select("id, user_id, url, name, source, price, first_price, target_price, price_checked_at, price_history")
     .eq("watch", true)
     .order("price_checked_at", { ascending: true, nullsFirst: true })
     .limit(200);
@@ -51,10 +51,14 @@ export async function GET(req: NextRequest) {
       if (price != null) {
         patch.price = price;
         patch.list_price = listPrice;
+        patch.price_read_at = at;
       }
+      const baseline = firstReadBaseline(history, r.source as string | null, price);
+      if (baseline != null) patch.first_price = baseline;
       await admin.from("wishlist_candidates").update(patch).eq("id", r.id);
       const num = (v: unknown) => (v != null ? Number(v) : null);
-      const news = priceNews({ name: r.name as string | null, before: num(r.price), first: num(r.first_price), target: num(r.target_price) }, price, listPrice);
+      // A first read of an imported price is not news: it only sets where drops are measured from.
+      const news = baseline != null ? null : priceNews({ name: r.name as string | null, before: num(r.price), first: num(r.first_price), target: num(r.target_price) }, price, listPrice);
       if (news) {
         const list = drops.get(r.user_id as string) ?? [];
         list.push(news);

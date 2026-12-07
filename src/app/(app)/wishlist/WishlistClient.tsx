@@ -149,7 +149,7 @@ export default function WishlistClient({ wishes, candidates, needs, prefill }: {
         if (!b.remaining) return;
       }
     };
-    if (candidates.some((c) => c.watch)) void drain<{ id: string; price: number | null; history?: Array<{ at: string }> }>("/api/wishlist/prices", (u) => (u.price != null ? { price: u.price, priceReadAt: u.history?.at(-1)?.at ?? null } : {}));
+    if (candidates.some((c) => c.watch)) void drain<{ id: string; price: number | null; readAt: string | null }>("/api/wishlist/prices", (u) => ({ ...(u.price != null ? { price: u.price } : {}), ...(u.readAt ? { priceReadAt: u.readAt } : {}) }));
     if (candidates.some((c) => c.paletteStatus == null && c.imageUrl))
       void drain<{ id: string; colors: CandidateView["colors"]; palette_status: string; palette_reason: string }>("/api/wishlist/palette", (u) => ({ colors: u.colors, paletteStatus: u.palette_status, paletteReason: u.palette_reason }));
     return () => {
@@ -285,7 +285,7 @@ export default function WishlistClient({ wishes, candidates, needs, prefill }: {
           {!drop && c.watch && (
             <p className="text-stone-500">
               {c.targetPrice != null && !atTarget ? `Watching for $${c.targetPrice.toFixed(2)}` : "Watching the price"}
-              {c.priceReadAt && <span suppressHydrationWarning>{` · price from ${new Date(c.priceReadAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}</span>}
+              {c.priceReadAt && <span suppressHydrationWarning>{` · price checked ${new Date(c.priceReadAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}</span>}
             </p>
           )}
           {c.advice && <AdviceNote a={c.advice} />}

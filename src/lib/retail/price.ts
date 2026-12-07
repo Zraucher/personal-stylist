@@ -17,6 +17,16 @@ export function appendPrice(history: PricePoint[], price: number, at: string): P
   return [...history, { at, price }].slice(-30);
 }
 
+/**
+ * The price to measure drops from, when the first real store read should replace it.
+ * An imported price (Moonsift) is only a hint: it can be months old or another size or currency,
+ * so the first price we read from the store becomes the starting price. Saved finds were read
+ * from the store when saved, so they keep theirs.
+ */
+export function firstReadBaseline(history: PricePoint[], source: string | null | undefined, price: number | null): number | null {
+  return price != null && history.length === 0 && !!source?.startsWith("Moonsift") ? price : null;
+}
+
 /** Due for a re-check: never checked, or checked more than `hours` ago. */
 export function priceCheckDue(checkedAt: string | null, now: number, hours = 12): boolean {
   if (!checkedAt) return true;
