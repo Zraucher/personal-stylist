@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import ItemPlaceholder from "@/lib/closet/placeholder";
 import { layout, type Box, type MockupMode } from "@/lib/outfit/mockup";
 import { Button } from "./Button";
@@ -20,11 +20,24 @@ const load = (src: string) =>
     img.src = src;
   });
 
-/**
- * The same picture as a 1080x1350 PNG, for sharing or saving.
- * shortcut: photos whose host refuses cross-origin reads (some store images) and pieces with no photo are left out; a server-side render is the upgrade.
- */
-async function renderPng(items: StripItem[], boxes: Array<Box | null>, mode: MockupMode): Promise<Blob | null> {
+/** A store photo the canvas can read: straight from the store, else through our server when the store blocks other sites. */
+const loadPiece = async (it: StripItem) => (it.url ? (await load(it.url)) ?? (it.product ? await load(`/api/closet/${it.id}/photo`) : null) : null);
+
+/** A piece with no photo: its on-screen silhouette as an image, with CSS colours written out so it draws the same off the page. */
+const loadSilhouette = (board: HTMLElement | null, i: number) => {
+  const svg = board?.querySelector<SVGSVGElement>(`[data-piece="${i}"] svg`);
+  if (!svg) return Promise.resolve(null);
+  const root = getComputedStyle(document.documentElement);
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  copy.setAttribute("width", "400");
+  copy.setAttribute("height", "400");
+  const text = new XMLSerializer().serializeToString(copy).replace(/var\((--[\w-]+)\)/g, (_, v: string) => root.getPropertyValue(v).trim() || "#d6d3d1");
+  return load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`);
+};
+
+/** The same picture as a 1080x1350 PNG, for sharing or saving. */
+async function renderPng(items: StripItem[], boxes: Array<Box | null>, mode: MockupMode, board: HTMLElement | null): Promise<Blob | null> {
   const W = 1080, H = 1350;
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -33,7 +46,7 @@ async function renderPng(items: StripItem[], boxes: Array<Box | null>, mode: Moc
   if (!ctx) return null;
   ctx.fillStyle = BG[mode];
   ctx.fillRect(0, 0, W, H);
-  const imgs = await Promise.all(items.map((it) => (it.url ? load(it.url) : null)));
+  const imgs = await Promise.all(items.map(async (it, i) => (await loadPiece(it)) ?? (it.url ? null : await loadSilhouette(board, i))));
   const order = items.map((_, i) => i).filter((i) => boxes[i] && imgs[i]).sort((a, b) => boxes[a]!.z - boxes[b]!.z);
   ctx.globalCompositeOperation = "multiply";
   for (const i of order) {
@@ -71,12 +84,13 @@ export function OutfitMockup({ items, className }: { items: StripItem[]; classNa
   const left = boxes.filter((b) => !b).length;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const board = useRef<HTMLDivElement>(null);
 
   const out = async (how: "share" | "save") => {
     setBusy(true);
     setNote(null);
     try {
-      const blob = await renderPng(items, boxes, mode);
+      const blob = await renderPng(items, boxes, mode, board.current);
       if (!blob) throw new Error("render");
       const file = new File([blob], "valette-outfit.png", { type: "image/png" });
       if (how === "share" && navigator.canShare?.({ files: [file] })) {
@@ -110,6 +124,7 @@ export function OutfitMockup({ items, className }: { items: StripItem[]; classNa
         ]}
       />
       <div
+        ref={board}
         role="img"
         aria-label={`${mode === "ghost" ? "Ghost model" : "Flat lay"} of ${items.map((i) => i.name).join(", ")}`}
         className={cx("relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-card ring-1 ring-line", mode === "ghost" ? "bg-[#ffffff]" : "bg-[#f1ebe1]")}
@@ -120,6 +135,7 @@ export function OutfitMockup({ items, className }: { items: StripItem[]; classNa
           return (
             <div
               key={it.id + i}
+              data-piece={i}
               aria-hidden="true"
               className="absolute transition-all duration-300 ease-soft motion-reduce:transition-none"
               style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, zIndex: b.z, transform: `rotate(${b.rotate}deg)` }}
