@@ -6,6 +6,7 @@ import { isAdmin } from "@/lib/admin";
 import { isoDaysAgo } from "@/lib/time";
 import { AI_DAILY_USD } from "@/lib/ai/cost";
 import { EmptyState, ListCard, PageHeader } from "@/components/ui";
+import { AdminNav } from "../AdminNav";
 
 export const metadata: Metadata = { title: "AI spend · valette", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -46,6 +47,7 @@ export default async function SpendAdminPage() {
         title="AI spend"
         subtitle={`Claude, try-ons and Firecrawl, per person. Days are UTC; the cap is ${usd(AI_DAILY_USD)} a day. Today ${usd(totalToday)}, last 7 days ${usd(totalWeek)}.`}
       />
+      <AdminNav current="spend" />
       {!list.length ? (
         <EmptyState title="No spend in the last 7 days" />
       ) : (

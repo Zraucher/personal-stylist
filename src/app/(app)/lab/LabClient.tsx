@@ -53,8 +53,8 @@ export default function LabClient({ outfits }: { outfits: LabOutfit[] }) {
           body={rated ? `You rated ${rated} ${rated === 1 ? "outfit" : "outfits"}. We'll use them for your next picks.` : "Want a fresh set? We'll put together new combinations."}
           action={
             <Button type="button" variant="secondary" onClick={() => {
-                setIndex(0);
-                setRated(0);
+                // No reset here: the key on LabClient starts it over when the new outfits arrive,
+                // and resetting early would let a fast tap re-rate an outfit already saved.
                 setStatus("");
                 router.refresh();
               }}>

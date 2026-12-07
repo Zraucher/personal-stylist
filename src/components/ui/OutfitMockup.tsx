@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import ItemPlaceholder from "@/lib/closet/placeholder";
 import { layout, type Box, type MockupMode } from "@/lib/outfit/mockup";
@@ -159,13 +160,13 @@ export function OutfitMockup({ items, className }: { items: StripItem[]; classNa
 
 /** "See it on me": the outfit on the person's full-body Profile photo, made on our server. */
 function TryOn({ items }: { items: StripItem[] }) {
-  const [state, setState] = useState<{ busy: boolean; url?: string; error?: string }>({ busy: false });
+  const [state, setState] = useState<{ busy: boolean; url?: string; error?: string; needsPhoto?: boolean }>({ busy: false });
   const run = async () => {
     setState({ busy: true });
     try {
       const res = await fetch("/api/tryon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemIds: items.map((i) => i.id) }) });
       const json = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      setState(json.url ? { busy: false, url: json.url } : { busy: false, error: json.error ?? "We couldn't make the picture. Try again." });
+      setState(json.url ? { busy: false, url: json.url } : { busy: false, error: json.error ?? "We couldn't make the picture. Try again.", needsPhoto: res.status === 409 });
     } catch {
       setState({ busy: false, error: "We couldn't make the picture. Check your connection and try again." });
     }
@@ -182,7 +183,19 @@ function TryOn({ items }: { items: StripItem[] }) {
           </Button>
         </div>
       )}
-      {state.error && <p className="text-center text-sm text-stone-700">{state.error}</p>}
+      {state.error && (
+        <p role="alert" className="text-center text-sm text-stone-700">
+          {state.error}
+          {state.needsPhoto && (
+            <>
+              {" "}
+              <Link href="/profile#photos" className="tap font-semibold underline underline-offset-2">
+                Add your photo
+              </Link>
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }

@@ -17,11 +17,16 @@ export default function TripForm({ today }: { today: string }) {
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState("");
   const [events, setEvents] = useState<TripEvent[]>([]);
+  // Controlled, because React clears uncontrolled fields after the action returns, even with an error.
+  const [destination, setDestination] = useState("");
+  const [daytime, setDaytime] = useState("casual");
+  const [nights, setNights] = useState(true);
+  const [name, setName] = useState("");
   const edit = (i: number, patch: Partial<TripEvent>) => setEvents((xs) => xs.map((e, k) => (k === i ? { ...e, ...patch } : e)));
   return (
     <Card as="form" action={action} className="space-y-4">
       <Field label="Where to?">
-        <Input name="destination" required maxLength={120} placeholder="Scottsdale, AZ" />
+        <Input name="destination" required maxLength={120} placeholder="Scottsdale, AZ" value={destination} onChange={(e) => setDestination(e.target.value)} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Leave">
@@ -38,15 +43,15 @@ export default function TripForm({ today }: { today: string }) {
             { v: "casual", l: "Out and about" },
             { v: "office", l: "Working" },
             { v: "active", l: "Golf or active" },
-          ].map((o, i) => (
+          ].map((o) => (
             <label key={o.v} className={RADIO_CHIP}>
-              <input type="radio" name="daytime" value={o.v} defaultChecked={i === 0} className="sr-only" />
+              <input type="radio" name="daytime" value={o.v} checked={daytime === o.v} onChange={() => setDaytime(o.v)} className="sr-only" />
               {o.l}
             </label>
           ))}
         </div>
       </fieldset>
-      <Checkbox name="nights" defaultChecked label="Dinners out most nights" />
+      <Checkbox name="nights" checked={nights} onChange={(e) => setNights(e.target.checked)} label="Dinners out most nights" />
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium text-stone-700">Plans you already know about</legend>
         <p className="text-sm text-stone-500">A wedding, a show, a hike. Each gets a look that fits its dress code and style.</p>
@@ -103,7 +108,7 @@ export default function TripForm({ today }: { today: string }) {
         </Button>
       </fieldset>
       <Field label="Name it (optional)">
-        <Input name="name" maxLength={80} placeholder="Val's birthday weekend" />
+        <Input name="name" maxLength={80} placeholder="Val's birthday weekend" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       {state.error && <Notice tone="error">{state.error}</Notice>}
       <Button type="submit" variant="primary" block disabled={pending} aria-busy={pending}>

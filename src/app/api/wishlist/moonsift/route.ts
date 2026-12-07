@@ -6,6 +6,9 @@ import { safeUrl } from "@/lib/retail/scrape";
 import { parseMoonsiftUrl } from "@/lib/moonsift/parse";
 import { MAX_ITEMS, MoonsiftError, getCollection, listItems, listPublicCollections, userUid } from "@/lib/moonsift/fetch";
 
+// Pages Moonsift returns at most (10 of 300); the import itself still adds at most MAX_ITEMS new pieces.
+const READ_CAP = 3000;
+
 export const maxDuration = 60;
 
 const Body = z.object({ link: z.string().max(2000), import: z.array(z.string().regex(/^[\w.-]{1,64}$/)).max(50).optional() });
@@ -47,12 +50,13 @@ export async function POST(request: NextRequest) {
     // A collection link imports only itself; a profile link imports the public collections picked from it.
     const ids = link.kind === "collection" ? [link.collectionId] : [...new Set(wanted)];
     if (!ids.length) return NextResponse.json({ error: "bad_request", detail: "Pick at least one collection." }, { status: 400 });
+    // Read past the import cap: links already saved are dropped before it, so "import again" reaches older items.
     const items = [];
     for (const id of ids) {
-      if (items.length >= MAX_ITEMS) break;
+      if (items.length >= READ_CAP) break;
       const c = await getCollection(uid, id);
       const source = `Moonsift · ${c.name}`.slice(0, 200);
-      items.push(...(await listItems(uid, c.id, MAX_ITEMS - items.length)).map((it) => ({ ...it, source })));
+      items.push(...(await listItems(uid, c.id, READ_CAP - items.length)).map((it) => ({ ...it, source })));
     }
 
     // Only the links being imported, so a long wishlist can't push past the 1000-row read limit.
@@ -66,6 +70,7 @@ export async function POST(request: NextRequest) {
     let skipped = 0;
     let failed = 0;
     const rows = [];
+    let capped = false;
     for (const it of items) {
       const url = cleanLink(it.url);
       if (!url || !safeUrl(url)) {
@@ -75,6 +80,10 @@ export async function POST(request: NextRequest) {
       if (seen.has(url)) {
         skipped++;
         continue;
+      }
+      if (rows.length >= MAX_ITEMS) {
+        capped = true;
+        break;
       }
       seen.add(url);
       rows.push({
@@ -89,10 +98,11 @@ export async function POST(request: NextRequest) {
         state: "saved",
         source: it.source,
         // Palette status stays null so /api/wishlist/palette checks the photo when the wishlist opens.
-        // Moonsift's price may be stale: watch it and leave it due, so the wishlist re-reads the store on open.
+        // Watch it, but trust Moonsift's price for now: 500 items due at once would scrape hundreds of stores on the next open.
         watch: it.price != null,
         first_price: it.price,
-        price_checked_at: null,
+        // Spread over a week so they come due a few at a time, not all together.
+        price_checked_at: new Date(Date.now() + (rows.length % 14) * 12 * 3600 * 1000).toISOString(),
       });
     }
 
@@ -109,7 +119,7 @@ export async function POST(request: NextRequest) {
         }
       }
     }
-    return NextResponse.json({ imported, skipped, failed, capped: items.length >= MAX_ITEMS });
+    return NextResponse.json({ imported, skipped, failed, capped });
   } catch (e) {
     if (e instanceof MoonsiftError) return NextResponse.json({ error: e.code, detail: e.message }, { status: e.code === "not_found" ? 404 : e.code === "private" ? 403 : 502 });
     return NextResponse.json({ error: "import_failed", detail: "Couldn't import from Moonsift. Try again." }, { status: 500 });

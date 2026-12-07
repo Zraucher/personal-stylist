@@ -19,7 +19,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description: o.question ?? `${o.owner} wants a second opinion on ${o.snapshot.title}. Vote in one tap.`,
     robots: { index: false, follow: false },
-    openGraph: { title, description: o.question ?? "Vote in one tap. No account needed.", siteName: "valette", type: "website" },
+    // A page's openGraph replaces the site's, picture included, so name one: the store photo of a find, else the site card.
+    // Closet photos are private, expiring links, so they never go in a preview.
+    openGraph: { title, description: o.question ?? "Vote in one tap. No account needed.", siteName: "valette", type: "website", images: [o.snapshot.image_url ?? "/opengraph-image.jpg"] },
   };
 }
 

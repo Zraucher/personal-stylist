@@ -104,7 +104,7 @@ export default function ProfilePhotos({ urls }: Props) {
   const src = (slot: string) => local[slot] ?? urls[slot];
 
   return (
-    <Card as="section" className="space-y-3">
+    <Card as="section" id="photos" className="scroll-mt-20 space-y-3">
       {dragging && active && <PageDropOverlay label="Drop into the selected frame" />}
       <SectionTitle>Photos of you</SectionTitle>
       <p className="text-sm leading-relaxed text-stone-600">Private photos for future outfit mock-ups. A plain background and fitted clothes work best.</p>

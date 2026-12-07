@@ -104,10 +104,13 @@ export function MoonsiftImport({ link: initial, primary = false }: { link?: stri
         </Button>
       </form>
 
-      <div aria-live="polite" className="space-y-3 empty:hidden">
+      <div className="space-y-3 empty:hidden">
         {busy === "preview" && <Skeleton className="h-28 w-full rounded-card" />}
-        {error && <Notice tone="error">{error}</Notice>}
-        {result && <Notice tone="success">{summary(result)}</Notice>}
+        {/* Only the outcome is announced, not the whole preview with its checkboxes. */}
+        <div aria-live="polite" className="space-y-3 empty:hidden">
+          {error && <Notice tone="error">{error}</Notice>}
+          {result && <Notice tone="success">{summary(result)}</Notice>}
+        </div>
         {preview && preview.collections.length === 0 && <Notice tone="info">@{preview.username} has no public collections. Make one public in Moonsift, then paste the link again.</Notice>}
         {preview && preview.collections.length > 0 && (
           <Card className="space-y-3">

@@ -85,7 +85,7 @@ export default function VoteForm({ token, owner, closed, initialTally, defaultNa
         title="voting's closed"
         body={
           <>
-            <span className="font-semibold">voting&apos;s closed.</span> {initialTally.summary}.
+            {initialTally.summary}.
           </>
         }
       />
