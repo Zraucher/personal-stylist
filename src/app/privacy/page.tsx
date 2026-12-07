@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         <div className="max-w-[65ch] space-y-8">
           <div className="space-y-2">
             <h1 className="font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.03em]">privacy</h1>
-            <p className="text-stone-500">Last updated December 5, 2026</p>
+            <p className="text-stone-500">Last updated December 7, 2026</p>
           </div>
           <section className="space-y-2">
             <p className="text-stone-700">Valette is a private, invite-only styling app. This page explains what we keep about you, why, and how to get it changed or deleted. Questions or requests: <a className="font-semibold underline underline-offset-2" href="mailto:hello@myvalette.com">hello@myvalette.com</a>.</p>
@@ -55,6 +55,7 @@ export default function PrivacyPage() {
               <li>Anthropic&apos;s Claude analyzes photos and writes suggestions. It receives only what each request needs and doesn&apos;t use it to train its models.</li>
               <li>AgentMail sends our emails: sign-in codes, invites and price alerts.</li>
               <li>fal and FASHN make the See it on me pictures. They receive your full-body photo and the pieces&apos; photos only for that picture.</li>
+              <li>fal also takes the background out of a clothing photo when the background is too busy to remove on your device. It receives only that photo, only for that.</li>
               <li>Firecrawl and our own page reader fetch product pages you paste or that we suggest. They receive the link, not your details.</li>
               <li>Open-Meteo provides weather for your city, or for where you are if you let your browser share your location (rounded to about a kilometer). It receives the place, not who you are. We don&apos;t keep your location.</li>
               <li>If you turn on notifications, your browser&apos;s push service (Apple, Google or Mozilla) delivers them.</li>

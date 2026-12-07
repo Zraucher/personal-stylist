@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { CUTOUT } from "@/lib/closet/cutout";
-import { NO_BACKGROUND, makeCutout } from "@/lib/closet/make-cutout";
+import { NO_BACKGROUND, makeCutout, strongCutout } from "@/lib/closet/make-cutout";
 import { Button, Notice } from "@/components/ui";
 import { applyCutout, restorePhoto } from "../actions";
 
@@ -18,13 +18,18 @@ export default function PhotoCutout({ id, path, url }: { id: string; path: strin
     setError(null);
     setState({ status: "working" });
     try {
-      const { blob, ext } = await makeCutout(url);
+      // Free and on the device first; a busy background goes to the segmentation model instead.
+      const { blob, ext } = await makeCutout(url).catch((e: unknown) => {
+        if (e instanceof Error && e.message === NO_BACKGROUND) return strongCutout(path);
+        throw e;
+      });
       const next = `${path}.cutout.${ext}`;
       const { error: upErr } = await createClient().storage.from(CLOSET_BUCKET).upload(next, blob, { contentType: blob.type, upsert: true });
       if (upErr) throw new Error("Couldn't save the cut-out. Check your connection and try again.");
       setState({ status: "preview", path: next, src: URL.createObjectURL(blob) });
     } catch (e) {
-      setError(e instanceof Error && e.message === NO_BACKGROUND ? NO_BACKGROUND : "Couldn't take out the background. Try again.");
+      // strongCutout's messages are written for people (the AI allowance, a missing photo); anything else gets the plain line.
+      setError(e instanceof Error && e.message.includes(" ") && e.message !== "no canvas" ? e.message : "Couldn't take out the background. Try again.");
       setState({ status: "idle" });
     }
   };

@@ -1,5 +1,5 @@
 // Pure: lift a garment off a plain background (bed, floor, wall, store white). Plain Node can test it.
-// shortcut: flood-fills from the photo's edges, so busy or patterned backgrounds stay; a segmentation model is the upgrade.
+// Busy or patterned backgrounds defeat it; make-cutout then sends the photo to a segmentation model (strongCutout).
 
 const STEP = 22; // how far one pixel may differ from its neighbour and still be the same background
 const FAR = 70; // how far the background may drift from its edge colour (shadows, folds in a sheet)
@@ -75,6 +75,20 @@ export function cutout(px: Uint8ClampedArray, w: number, h: number): Cutout {
 }
 
 /** A cut-out sits next to its original as `<original>.cutout.<ext>`, so the original can come back. */
+/** The box around everything not fully transparent, or null when nothing is left. */
+export function alphaBox(px: Uint8ClampedArray, w: number, h: number, min = 16): Cutout["box"] {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (px[(y * w + x) * 4 + 3] >= min) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
 export const CUTOUT = /\.cutout\.(?:png|webp)$/;
 export const originalOf = (path: string) => (CUTOUT.test(path) ? path.replace(CUTOUT, "") : null);
 /** Every stored file behind one image_path: the photo, plus the original when it's a cut-out. */

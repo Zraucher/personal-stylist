@@ -24,6 +24,9 @@ export function callCost(model: string, u: Usage): number {
 /** One try-on picture from fal (Nano Banana 2 at 1K). */
 export const TRYON_USD = 0.08;
 
+/** One background removal (BiRefNet v2 on fal, billed by compute second: a fraction of a cent; rounded up). */
+export const CUTOUT_USD = 0.005;
+
 export const AI_DAILY_USD = 20;
 /** The cap resets at midnight UTC; say it as hours from now, which is right in every timezone. */
 export function limitMessage(now = new Date()): string {

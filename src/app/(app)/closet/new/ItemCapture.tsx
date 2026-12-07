@@ -4,7 +4,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/closet/compress";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
-import { makeCutout } from "@/lib/closet/make-cutout";
+import { makeCutout, strongCutout } from "@/lib/closet/make-cutout";
 import { PageDropOverlay, usePageDrop } from "@/lib/page-drop";
 import { Button, Card, Chip, Notice, Thumb } from "@/components/ui";
 import ItemForm, { EMPTY_VALUES, applyTags, requestTags, type ItemFormValues } from "../ItemForm";
@@ -52,8 +52,10 @@ export default function ItemCapture() {
       setPreviewUrl(original);
       setPhase("tagging");
 
-      // Take the background out while we read the photo. No plain background, or any failure: keep the original.
+      // Take the background out while we read the photo: free on the device, else the segmentation model
+      // for a busy background. Any failure (or the AI allowance used up): keep the original.
       const cut = makeCutout(original)
+        .catch(() => strongCutout(path))
         .then(async ({ blob: c, ext: cext }) => {
           const next = `${path}.cutout.${cext}`;
           const { error } = await supabase.storage.from(CLOSET_BUCKET).upload(next, c, { contentType: c.type, upsert: true });

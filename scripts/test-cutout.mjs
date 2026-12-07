@@ -37,3 +37,12 @@ test("cut-out paths keep the original", () => {
   assert.deepEqual(photoFiles("u/a.jpg"), ["u/a.jpg"]);
   assert.deepEqual(photoFiles(null), []);
 });
+
+test("alphaBox finds what the model kept", async () => {
+  const { alphaBox } = await import("../src/lib/closet/cutout.ts");
+  const w = 10, h = 8, px = new Uint8ClampedArray(w * h * 4);
+  for (const [x, y] of [[2, 3], [6, 5], [4, 1]]) px[(y * w + x) * 4 + 3] = 255;
+  px[(7 * w + 9) * 4 + 3] = 5; // a faint edge pixel stays out
+  assert.deepEqual(alphaBox(px, w, h), { x: 2, y: 1, w: 5, h: 5 });
+  assert.equal(alphaBox(new Uint8ClampedArray(w * h * 4), w, h), null);
+});
