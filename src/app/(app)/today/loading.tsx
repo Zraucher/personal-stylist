@@ -1,4 +1,4 @@
-import { Card, OutfitCardSkeleton, Skeleton } from "@/components/ui";
+import { Card, Skeleton } from "@/components/ui";
 
 /** A numbered section's index and title, as in TodayView. */
 function SectionHead() {
@@ -23,8 +23,12 @@ export default function TodayLoading() {
         <Skeleton className="h-4 w-64 max-w-full rounded-full" />
       </div>
 
-      {/* Outfit of the day */}
-      <OutfitCardSkeleton />
+      {/* Today's suggested outfit, on the mannequin */}
+      <Card className="space-y-3">
+        <Skeleton className="h-3 w-36 rounded-full" />
+        <Skeleton className="h-6 w-48 rounded-full" />
+        <Skeleton className="mx-auto aspect-[4/5] w-full max-w-sm rounded-card" />
+      </Card>
 
       <section className="space-y-3">
         <SectionHead />

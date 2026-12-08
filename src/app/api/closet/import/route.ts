@@ -6,6 +6,7 @@ import { aiAvailable, MODELS } from "@/lib/ai/claude";
 import { tagImage, type GarmentTags } from "@/lib/ai/tag";
 import { guessCategory } from "@/lib/closet/guess";
 import { storeRemotePhoto } from "@/lib/closet/photo";
+import { linkBasic } from "@/lib/closet/link-basic";
 import { cleanLink } from "@/lib/retail/link";
 import { PageSeen, withPage } from "@/lib/retail/page";
 import { safeUrl, scrapeProduct } from "@/lib/retail/scrape";
@@ -14,7 +15,7 @@ export const maxDuration = 60;
 
 const Body = z.object({ link: z.string().max(4000), page: PageSeen.optional() });
 
-const ITEM = "id, name, brand, price, category, subcategory, image_path, source_image_url";
+const ITEM = "id, name, brand, price, category, subcategory, colors, image_path, source_image_url";
 
 /** "I bought this": add a piece to the closet from its store link, with the store's photo and our tags. */
 export async function POST(request: NextRequest) {
@@ -70,6 +71,8 @@ export async function POST(request: NextRequest) {
     .single();
   if (error || !item) return NextResponse.json({ error: "save_failed", detail: "Couldn't add it to your closet. Try again." }, { status: 500 });
 
+  await linkBasic(supabase, user.id, item.id as string, item).catch(() => {});
+  revalidatePath("/closet/basics");
   // Bought it: stop watching its price on the shopping list.
   await supabase.from("wishlist_candidates").update({ watch: false }).eq("user_id", user.id).eq("url", url);
   revalidatePath("/closet");

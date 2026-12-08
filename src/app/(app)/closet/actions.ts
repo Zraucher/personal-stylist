@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { CUTOUT, originalOf, photoFiles } from "@/lib/closet/cutout";
 import { findBasic } from "@/lib/closet/basics";
+import { linkBasic } from "@/lib/closet/link-basic";
 import { CATEGORIES, SEASONS, STATUSES } from "@/lib/closet/taxonomy";
 
 const nullableText = (max: number) =>
@@ -86,7 +87,9 @@ export async function saveItem(raw: ItemInput, id?: string): Promise<SaveResult>
     .select("id")
     .single();
   if (error || !data) return { error: "Couldn't save this piece. Try again." };
+  await linkBasic(supabase, user.id, data.id as string, input).catch(() => {});
   revalidatePath("/closet");
+  revalidatePath("/closet/basics");
   return { id: data.id as string };
 }
 

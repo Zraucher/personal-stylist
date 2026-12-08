@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, ButtonLink, Card, CheckTick, Chip, EmptyState, Eyebrow, OutfitStrip, type StripItem } from "@/components/ui";
+import { Button, ButtonLink, Card, CheckTick, Chip, EmptyState, Eyebrow, OutfitMockup, type StripItem } from "@/components/ui";
 import { wearDailyOutfit } from "./actions";
 
 /**
@@ -36,14 +36,15 @@ export default function DailyHero({ today, name, reason, items, planned, locked,
 
   return (
     <Card as="section" variant={active ? "active" : "surface"} aria-labelledby="daily-title" className="space-y-3">
-      <Eyebrow>Outfit of the day</Eyebrow>
+      <Eyebrow>Today&apos;s suggested outfit</Eyebrow>
       <div className="space-y-1">
         <h2 id="daily-title" className="font-display text-[22px] font-extrabold leading-tight tracking-[-0.02em]">
           {name}
         </h2>
         <p className="text-sm text-stone-600">{reason}</p>
       </div>
-      <OutfitStrip size="lg" items={items} />
+      {/* Opens on the invisible mannequin: pieces stacked as if worn. */}
+      <OutfitMockup items={items} initialMode="ghost" />
       <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-2">
         {wore ? (
           <Chip tone="works">

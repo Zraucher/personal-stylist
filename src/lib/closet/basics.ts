@@ -109,3 +109,21 @@ export const BASICS: Record<Presentation, Basic[]> = {
 export function findBasic(id: string): Basic | undefined {
   return BASICS.womens.find((b) => b.id === id) ?? BASICS.mens.find((b) => b.id === id);
 }
+
+/**
+ * The basic a newly added piece fills, if any: same category and kind, and the basic's color when it names one
+ * ("Black tee" wants a black tee; "Cardigan" takes any). `taken` holds basics already filled by a real piece.
+ */
+export function matchBasic(
+  item: { category: string | null; subcategory: string | null; colors: Array<{ name: string }> | null },
+  presentation: string | null,
+  taken: ReadonlySet<string>
+): Basic | null {
+  if (!item.category || !item.subcategory) return null;
+  const sub = item.subcategory.toLowerCase();
+  const color = item.colors?.[0]?.name.toLowerCase() ?? "";
+  const lists = presentation === "mens" ? [BASICS.mens] : presentation === "womens" ? [BASICS.womens] : [BASICS.womens, BASICS.mens];
+  const fits = lists.flat().filter((b) => !taken.has(b.id) && b.category === item.category && b.subcategory === sub);
+  // A color match beats a basic that takes any color.
+  return fits.find((b) => b.colors[0] && color.includes(b.colors[0].name)) ?? fits.find((b) => !b.colors.length) ?? null;
+}

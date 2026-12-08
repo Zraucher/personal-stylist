@@ -78,8 +78,8 @@ const SaveIcon = () => (
  * The whole look as one picture: a flat lay on a board, or a ghost model (pieces stacked as if worn).
  * shortcut: store photos on white blend into the canvas; a person's own photos keep their background. Cut-outs need a background-removal step.
  */
-export function OutfitMockup({ items, className }: { items: StripItem[]; className?: string }) {
-  const [mode, setMode] = useState<MockupMode>("flatlay");
+export function OutfitMockup({ items, className, initialMode = "flatlay" }: { items: StripItem[]; className?: string; initialMode?: MockupMode }) {
+  const [mode, setMode] = useState<MockupMode>(initialMode);
   const boxes = layout(items, mode);
   const left = boxes.filter((b) => !b).length;
   const [busy, setBusy] = useState(false);
