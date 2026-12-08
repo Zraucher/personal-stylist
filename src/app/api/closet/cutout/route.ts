@@ -5,7 +5,6 @@ import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { CUTOUT } from "@/lib/closet/cutout";
 import { overDailyLimit, recordSpend } from "@/lib/ai/budget";
 import { CUTOUT_USD, limitMessage } from "@/lib/ai/cost";
-import { fetchImage } from "@/lib/retail/scrape";
 
 export const maxDuration = 60;
 
@@ -41,14 +40,19 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({ image_url: signed.signedUrl, model: "General Use (Light)", operating_resolution: "1024x1024", output_format: "png", refine_foreground: true }),
       signal: AbortSignal.timeout(50_000),
     });
-    if (!res.ok) throw new Error(`fal ${res.status}`);
-    const out = (await res.json()) as { image?: { url?: string } };
-    const img = out.image?.url ? await fetchImage(out.image.url) : null;
-    if (!img) throw new Error("no image");
+    if (!res.ok) throw new Error(`fal ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const made = ((await res.json()) as { image?: { url?: string } }).image?.url;
+    if (!made) throw new Error("fal gave no image");
+    // fal's own CDN, not a store page: plain fetch like try-on (fetchImage's store-image rules don't apply).
+    const out = await fetch(made, { signal: AbortSignal.timeout(15_000) });
+    const bytes = out.ok ? await out.arrayBuffer() : null;
+    if (!bytes?.byteLength || bytes.byteLength > 10 * 1024 * 1024) throw new Error(`result ${out.status} ${bytes?.byteLength ?? 0}b`);
     await recordSpend(CUTOUT_USD);
-    return new NextResponse(img.bytes, { headers: { "Content-Type": img.type, "Cache-Control": "no-store" } });
+    return new NextResponse(bytes, { headers: { "Content-Type": "image/png", "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("cutout failed", e);
-    return fail("Couldn't take out the background. Try again.", 502);
+    // reason: the step that failed, without fal's message text (that stays in the log).
+    const reason = e instanceof Error ? e.message.split(":")[0] : "unknown";
+    return NextResponse.json({ error: "Couldn't take out the background. Try again.", reason }, { status: 502 });
   }
 }
