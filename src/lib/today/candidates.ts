@@ -78,7 +78,7 @@ export function singular(s: string): string {
   return w;
 }
 const head = (s: string | null | undefined) => singular((s ?? "").trim().split(/\s+/).pop() ?? "");
-export const isLayer = (p: ClosetPiece) =>
+export const isLayer = (p: Pick<ClosetPiece, "category" | "subcategory">) =>
   ["outerwear", "layer"].includes(word(p.category)) ||
   /hoodie|sweatshirt|quarter-zip|cardigan|overshirt|jacket|blazer|coat|vest/.test(word(p.subcategory)) && word(p.category) !== "bottom";
 export const isTop = (p: ClosetPiece) => word(p.category) === "top" && !isLayer(p) || (word(p.category) === "activewear" && /polo|top|tee|tank/.test(word(p.subcategory)));

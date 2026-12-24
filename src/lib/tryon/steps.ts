@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { slotOf } from "../outfit/mockup.ts";
 import { originalOf } from "../closet/cutout.ts";
+import { isLayer } from "../today/candidates.ts";
 
 export type TryOnPiece = { id: string; image_path: string | null; category: string | null; subcategory: string | null };
 export type TryOnStep = { path: string; slot: string };
@@ -11,16 +12,20 @@ const garment = (path: string) => originalOf(path) ?? path;
 
 // Higgsfield's Grok Image takes 10 images; one is the body photo.
 const MAX_PIECES = 9;
-const LABEL: Record<string, string> = { dress: "dress", top: "top", bottom: "bottoms", outer: "jacket or outer layer, worn over the top", shoes: "shoes", bag: "bag, carried", extra: "accessory" };
+const LABEL: Record<string, string> = { dress: "dress", top: "top", bottom: "bottoms", layer: "layer, worn over the top or dress and under any jacket", outer: "jacket or outer layer, worn over everything else", shoes: "shoes", bag: "bag, carried", extra: "accessory" };
 
-/** Every piece with a photo goes in one call: one per slot, a dress replaces top and bottom, extras (belts, hats, jewelry) all go. */
+/** Every piece with a photo goes in one call: one per slot, a dress replaces top and bottom, extras (belts, hats, jewelry) all go.
+ *  A hoodie or overshirt is a layer when there is something under it, otherwise it is the top. */
 export function tryOnSteps(pieces: TryOnPiece[]): TryOnStep[] {
   const withPhoto = pieces.filter((p) => p.image_path);
   const hasDress = withPhoto.some((p) => slotOf(p) === "dress");
+  const isMid = (p: TryOnPiece) => isLayer(p) && p.category !== "outerwear";
+  let hasBase = hasDress || withPhoto.some((p) => slotOf(p) === "top" && !isMid(p));
   const seen = new Set<string>();
   const steps: TryOnStep[] = [];
   for (const p of withPhoto) {
-    const slot = slotOf(p);
+    const slot = isMid(p) ? (hasBase ? "layer" : "top") : slotOf(p);
+    if (slot === "top") hasBase = true;
     if (hasDress && (slot === "top" || slot === "bottom")) continue;
     if (slot !== "extra" && seen.has(slot)) continue;
     seen.add(slot);

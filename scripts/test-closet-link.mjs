@@ -31,5 +31,6 @@ test("second top becomes the layer, a dress takes top and bottom", () => {
   const dress = layout([{ category: "dress" }, { category: "bottom" }, { category: "shoes" }], "flatlay");
   assert.ok(dress[0].h > 60 && dress[1].w < 25, "a bottom with a dress goes to a small spot");
   assert.equal(slotOf({ category: "activewear", subcategory: "leggings" }), "bottom");
+  assert.equal(slotOf({ category: "layer", subcategory: "hoodie" }), "outer");
   assert.equal(layout(Array.from({ length: 12 }, () => ({ category: "jewelry" })), "flatlay").filter(Boolean).length, 3);
 });

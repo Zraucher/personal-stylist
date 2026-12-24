@@ -15,6 +15,21 @@ test("a dress replaces top and bottom; one per slot; pieces without photos are l
   assert.deepEqual(tryOnSteps([p("coat", "outerwear", null)]), []);
 });
 
+test("a hoodie or overshirt goes over the top, under a jacket, and is the top when worn alone", () => {
+  const slots = (...x) => tryOnSteps(x).map((s) => s.slot);
+  const tee = p("tee", "top");
+  const hoodie = p("hoodie", "layer", undefined, "hoodie");
+  const overshirt = p("over", "top", undefined, "overshirt");
+  const coat = p("coat", "outerwear", undefined, "coat");
+  assert.deepEqual(slots(tee, hoodie), ["top", "layer"]);
+  assert.deepEqual(slots(overshirt, tee), ["layer", "top"]);
+  assert.deepEqual(slots(tee, hoodie, coat), ["top", "layer", "outer"]);
+  assert.deepEqual(slots(p("dress", "dress"), overshirt), ["dress", "layer"]);
+  assert.deepEqual(slots(hoodie, coat), ["top", "outer"]);
+  assert.deepEqual(slots(hoodie, overshirt), ["top", "layer"]);
+  assert.match(tryOnPrompt(tryOnSteps([tee, hoodie])), /Image 3: the layer, worn over the top/);
+});
+
 test("caps at 9 pieces (10 images with the body photo) and drops accessories first", () => {
   const s = tryOnSteps([...Array.from({ length: 20 }, (_, i) => p(`x${i}`, "accessory")), p("shoe", "shoes")]);
   assert.equal(s.length, 9);

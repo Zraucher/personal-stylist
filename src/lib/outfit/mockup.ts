@@ -10,7 +10,7 @@ const BOTTOM_WORDS = /legging|short|pant|jogger|skirt|trunk|bikini/;
 
 export function slotOf(p: Piece): Slot {
   const c = p.category ?? "";
-  if (c === "outerwear") return "outer";
+  if (c === "outerwear" || c === "layer") return "outer";
   if (c === "top") return "top";
   if (c === "dress") return "dress";
   if (c === "bottom") return "bottom";
