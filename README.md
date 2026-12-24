@@ -12,12 +12,14 @@ Plan: `C:\Users\zack\Downloads\Style-App-Personal-Build-Plan-2026-11-08.md` (ten
 - **Seeds** apply on first sign-in (`apply_seed`, called from the `on_auth_user_created` trigger). Zack's payload is keyed to `zack@gpsteam.com` (signed in, 23 seeded closet items, no photos yet). Val's is keyed to `valerieraucher@gmail.com` (not yet signed in).
 - `.env.local` holds the Supabase URL and anon key. No service-role key is needed: the login page checks invites through the `is_invited()` database function.
 
-## Sign-in (6 to 8 digit email code)
+## Sign-in (password first, email code as the fallback)
 
-Sign-in is a code, not a link. Corporate email scanners open links and burn the one-time token (`otp_expired`), and the link and the code are the same token. So both Supabase email templates, **Magic link or OTP** and **Confirm sign up** (first-time users get this one), must contain only `{{ .Token }}` and no `{{ .ConfirmationURL }}`.
+The login page opens on email + password, with a passkey button below it. The emailed code (6 to 8 digits) sits under "First time here, or forgot your password?"; people set a password in Profile after that first sign-in.
 
-- The login page asks for the email, checks the invite list, then shows a code box on the same page. Type the code there. The code box only appears right after the email is submitted, and requesting a new code invalidates the old one.
-- `requestMagicLink` and `verifyCode` live in `src/app/login/actions.ts`. `verifyCode` calls `verifyOtp({ email, token, type: "email" })`.
+The email holds a code, not a link. Corporate email scanners open links and burn the one-time token (`otp_expired`), and the link and the code are the same token. So both Supabase email templates, **Magic link or OTP** and **Confirm sign up** (first-time users get this one), must contain only `{{ .Token }}` and no `{{ .ConfirmationURL }}`.
+
+- The code section asks for the email, checks the invite list, then shows a code box on the same page. Type the code there. The code box only appears right after the email is submitted, and requesting a new code invalidates the old one.
+- `signInWithPassword`, `requestMagicLink` and `verifyCode` live in `src/app/login/actions.ts`. `verifyCode` calls `verifyOtp({ email, token, type: "email" })`.
 - Supabase Auth Site URL is `https://www.myvalette.com`; redirect URLs include its `/auth/callback` (still used for the PKCE link flow, which is no longer the primary path).
 - Email goes out through custom SMTP via AgentMail (`smtp.agentmail.to:465`, sender `hello@myvalette.com`, a verified AgentMail domain; DNS records live in Vercel DNS, DMARC p=reject). The SMTP password is an AgentMail API key, entered in the Supabase dashboard only. The AgentMail free plan allows one custom domain.
 - Site URL, redirect URLs, SMTP and email templates are dashboard-only; the Supabase connector has no tool for them.
@@ -149,7 +151,7 @@ src/lib/supabase/{client,server,admin,middleware}.ts
 src/lib/closet                      taxonomy, basics checklist
 src/lib/scorecard                   rules layer (palette, fabric, silhouette)
 src/lib/outfit                      composition check, outfit loader
-src/app/login                       invite check + emailed code sign-in
+src/app/login                       password, passkey and emailed code sign-in, invite check
 src/app/auth/callback               link landing (PKCE and token-hash flows)
 src/app/auth/signout
 src/app/(app)/layout.tsx            signed-in shell with nav

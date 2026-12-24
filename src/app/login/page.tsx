@@ -28,7 +28,9 @@ function LoginFlow({ codeOpen, onRestart }: { codeOpen: boolean; onRestart: () =
           <Wordmark size={40} />
         </Link>
         <h1 className="mt-4 font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.03em]">sign in</h1>
-        <p className="mt-2 text-[15px] text-stone-600">Invite only for now. Sign in with your email and password.</p>
+        {(state.status === "idle" || state.status === "error") && (
+          <p className="mt-2 text-[15px] text-stone-600">Invite only for now. Sign in with your email and password.</p>
+        )}
         <div className="mt-4 flex flex-wrap gap-1.5">
           <Chip tone="works">
             <span aria-hidden="true">✓</span> works on you
