@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { Suspense, useActionState, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { requestMagicLink, signInWithPassword, verifyCode, type LoginState } from "./actions";
 import Wordmark from "@/components/Wordmark";
 import WaitlistForm from "@/components/landing/WaitlistForm";
@@ -14,6 +15,19 @@ export default function LoginPage() {
   // Changing the key remounts the flow, which is how "Use a different email" resets both steps.
   const [attempt, setAttempt] = useState(0);
   return <LoginFlow key={attempt} codeOpen={attempt > 0} onRestart={() => setAttempt((n) => n + 1)} />;
+}
+
+/** Shown after /auth/callback rejects a sign-in link. The text is fixed: never print ?error= itself, anyone can write that URL. */
+function LinkError() {
+  if (!useSearchParams().has("error")) return null;
+  return (
+    <div className="mt-6">
+      <Notice tone="error">
+        That sign-in link didn&apos;t work. It may have expired, been used already, or been opened in a different browser. Sign in with your
+        password, or get a new code under &ldquo;First time here, or forgot your password?&rdquo;
+      </Notice>
+    </div>
+  );
 }
 
 function LoginFlow({ codeOpen, onRestart }: { codeOpen: boolean; onRestart: () => void }) {
@@ -30,6 +44,11 @@ function LoginFlow({ codeOpen, onRestart }: { codeOpen: boolean; onRestart: () =
         <h1 className="mt-4 font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.03em]">sign in</h1>
         {(state.status === "idle" || state.status === "error") && (
           <p className="mt-2 text-[15px] text-stone-600">Invite only for now. Sign in with your email and password.</p>
+        )}
+        {state.status === "idle" && pwState.status === "idle" && (
+          <Suspense>
+            <LinkError />
+          </Suspense>
         )}
         <div className="mt-4 flex flex-wrap gap-1.5">
           <Chip tone="works">
