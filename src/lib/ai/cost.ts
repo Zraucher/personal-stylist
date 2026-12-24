@@ -21,7 +21,7 @@ export function callCost(model: string, u: Usage): number {
   return (input * inp + u.output_tokens * out) / 1_000_000;
 }
 
-/** One try-on picture from fal (Nano Banana 2 at 1K). */
+/** One try-on picture: fal's price (Nano Banana 2 at 1K). Higgsfield lists less, so this never counts low. */
 export const TRYON_USD = 0.08;
 
 /** One background removal (BiRefNet v2 on fal, billed by compute second: a fraction of a cent; rounded up). */

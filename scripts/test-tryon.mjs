@@ -15,8 +15,10 @@ test("a dress replaces top and bottom; one per slot; pieces without photos are l
   assert.deepEqual(tryOnSteps([p("coat", "outerwear", null)]), []);
 });
 
-test("caps at 13 pieces (14 images with the body photo)", () => {
-  assert.equal(tryOnSteps(Array.from({ length: 20 }, (_, i) => p(`x${i}`, "accessory"))).length, 13);
+test("caps at 9 pieces (10 images with the body photo) and drops accessories first", () => {
+  const s = tryOnSteps([...Array.from({ length: 20 }, (_, i) => p(`x${i}`, "accessory")), p("shoe", "shoes")]);
+  assert.equal(s.length, 9);
+  assert.equal(s[0].slot, "shoes");
 });
 
 test("prompt numbers the images after the body photo", () => {

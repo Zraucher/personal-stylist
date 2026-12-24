@@ -4,10 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { overDailyLimit, recordSpend } from "@/lib/ai/budget";
 import { limitMessage, TRYON_USD } from "@/lib/ai/cost";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
+import { higgsfieldEdit, type Made } from "@/lib/tryon/higgsfield";
 import { DAILY_TRYONS, tryOnPath, tryOnPrompt, tryOnSteps, type TryOnPiece } from "@/lib/tryon/steps";
 
 // "See it on me": dresses the person's full-body Profile photo in the whole outfit (shoes, bag and accessories too)
-// with Nano Banana 2 edit on fal, in one call. About $0.08 a picture at 1K.
+// in one call: on Higgsfield when its key is set, else Nano Banana 2 edit on fal.
 export const maxDuration = 120;
 
 const FAL = "https://fal.run/fal-ai/nano-banana-2/edit";
@@ -20,9 +21,20 @@ async function signed(supabase: Awaited<ReturnType<typeof createClient>>, path: 
   return data?.signedUrl ?? null;
 }
 
+async function falEdit(key: string, prompt: string, image_urls: string[]): Promise<Made> {
+  const res = await fetch(FAL, {
+    method: "POST",
+    headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, image_urls, num_images: 1, aspect_ratio: "auto", resolution: "1K", output_format: "png" }),
+  }).catch(() => null);
+  const json = (await res?.json().catch(() => null)) as { images?: Array<{ url?: string }> } | null;
+  return { url: (res?.ok && json?.images?.[0]?.url) || null, charged: !!res?.ok, detail: `${res?.status} ${JSON.stringify(json).slice(0, 300)}` };
+}
+
 export async function POST(req: NextRequest) {
-  const key = process.env.FAL_KEY;
-  if (!key) return fail("Try-on isn't switched on yet.", 503);
+  const { HF_API_KEY_ID, HF_API_KEY_SECRET, FAL_KEY: fal } = process.env;
+  const hf = HF_API_KEY_ID && HF_API_KEY_SECRET ? `${HF_API_KEY_ID}:${HF_API_KEY_SECRET}` : null;
+  if (!hf && !fal) return fail("Try-on isn't switched on yet.", 503);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Couldn't read that outfit. Refresh and try again.", 400);
 
@@ -55,22 +67,17 @@ export async function POST(req: NextRequest) {
 
   const urls = await Promise.all([body, ...steps.map((s) => s.path)].map((p) => signed(supabase, p)));
   if (urls.some((u) => !u)) return fail("Couldn't open one of the photos. Try again.", 500);
-  const res = await fetch(FAL, {
-    method: "POST",
-    headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: tryOnPrompt(steps), image_urls: urls, num_images: 1, aspect_ratio: "auto", resolution: "1K", output_format: "png" }),
-  }).catch(() => null);
-  const json = (await res?.json().catch(() => null)) as { images?: Array<{ url?: string }> } | null;
-  const made = json?.images?.[0]?.url;
-  if (res?.ok) await recordSpend(TRYON_USD);
-  if (!res?.ok || !made) {
-    console.error("tryon failed", res?.status, JSON.stringify(json).slice(0, 300));
+  const prompt = tryOnPrompt(steps);
+  const { url: made, charged, detail } = hf ? await higgsfieldEdit(hf, prompt, urls as string[]) : await falEdit(fal!, prompt, urls as string[]);
+  if (charged) await recordSpend(TRYON_USD);
+  if (!made) {
+    console.error("tryon failed", hf ? "higgsfield" : "fal", detail);
     return fail("We couldn't make the picture this time. Try again, or try a clearer full-body photo.", 502);
   }
 
-  const img = await fetch(made).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  const img = await fetch(made).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
   if (!img) return fail("We couldn't make the picture this time. Try again.", 502);
-  const { error } = await supabase.storage.from(CLOSET_BUCKET).upload(out, img, { contentType: "image/png", upsert: true });
+  const { error } = await supabase.storage.from(CLOSET_BUCKET).upload(out, img, { contentType: img.type || "image/png", upsert: true });
   if (error) return fail("Couldn't save the picture. Try again.", 500);
   return NextResponse.json({ url: await signed(supabase, out) });
 }

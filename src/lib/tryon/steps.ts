@@ -9,8 +9,8 @@ export type TryOnStep = { path: string; slot: string };
 // The original photo, not our cut-out: the model reads the garment better with its real background and full frame (tested 2026-11-23).
 const garment = (path: string) => originalOf(path) ?? path;
 
-// Nano Banana takes 14 images; one is the body photo.
-const MAX_PIECES = 13;
+// Higgsfield's Grok Image takes 10 images; one is the body photo.
+const MAX_PIECES = 9;
 const LABEL: Record<string, string> = { dress: "dress", top: "top", bottom: "bottoms", outer: "jacket or outer layer, worn over the top", shoes: "shoes", bag: "bag, carried", extra: "accessory" };
 
 /** Every piece with a photo goes in one call: one per slot, a dress replaces top and bottom, extras (belts, hats, jewelry) all go. */
@@ -26,7 +26,8 @@ export function tryOnSteps(pieces: TryOnPiece[]): TryOnStep[] {
     seen.add(slot);
     steps.push({ path: garment(p.image_path!), slot });
   }
-  return steps.slice(0, MAX_PIECES);
+  // Accessories last, so the cap never drops a main piece.
+  return [...steps.filter((s) => s.slot !== "extra"), ...steps.filter((s) => s.slot === "extra")].slice(0, MAX_PIECES);
 }
 
 /** The instruction for the image model; image 1 is the person, then the pieces in order. */
