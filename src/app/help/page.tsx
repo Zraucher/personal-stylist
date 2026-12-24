@@ -11,7 +11,7 @@ const mail = <a className="font-semibold underline underline-offset-2" href={`ma
 const FAQ: Array<{ q: string; a: React.ReactNode }> = [
   {
     q: "How do I sign in?",
-    a: <>valette is invite only for now. Enter your invited email on the <Link className="font-semibold underline underline-offset-2" href="/login">sign-in page</Link> and we email you a 6-digit code. No invite yet? Join the waitlist from that page.</>,
+    a: <>valette is invite only for now. The first time, choose “First time here” on the <Link className="font-semibold underline underline-offset-2" href="/login">sign-in page</Link> and we email a 6-digit code to your invited address. Then set a password in Profile and use that from then on. No invite yet? Join the waitlist from that page.</>,
   },
   {
     q: "The Chrome extension says “Sign in to valette”",

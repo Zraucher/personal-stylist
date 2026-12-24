@@ -27,9 +27,9 @@ export async function inviteFromWaitlist(_prev: InviteState, form: FormData): Pr
   const sent = await sendEmail({
     to: email,
     subject: "Your Valette invite is ready",
-    text: `Your Valette invite is ready.\n\nSign in at ${site}/login with this email address. We'll send a 6-digit code.\n\nThis is the only email about your invite.`,
+    text: `Your Valette invite is ready.\n\nSign in at ${site}/login with this email address. Choose “First time here” and we'll email you a 6-digit code.\n\nThis is the only email about your invite.`,
     labels: ["invite"],
-    html: `<p>Your Valette invite is ready.</p><p><a href="${site}/login">Sign in at myvalette.com</a> with this email address. We'll send a 6-digit code.</p><p>This is the only email about your invite.</p>`,
+    html: `<p>Your Valette invite is ready.</p><p><a href="${site}/login">Sign in at myvalette.com</a> with this email address. Choose “First time here” and we'll email you a 6-digit code.</p><p>This is the only email about your invite.</p>`,
   });
   // Keep the waitlist row if the email didn't go out, so the page still shows who needs a nudge.
   if (!sent) return { ok: false, error: "Invited, but the email did not send. Try Resend." };

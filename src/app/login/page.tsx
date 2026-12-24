@@ -13,10 +13,10 @@ const initial: LoginState = { status: "idle" };
 export default function LoginPage() {
   // Changing the key remounts the flow, which is how "Use a different email" resets both steps.
   const [attempt, setAttempt] = useState(0);
-  return <LoginFlow key={attempt} onRestart={() => setAttempt((n) => n + 1)} />;
+  return <LoginFlow key={attempt} codeOpen={attempt > 0} onRestart={() => setAttempt((n) => n + 1)} />;
 }
 
-function LoginFlow({ onRestart }: { onRestart: () => void }) {
+function LoginFlow({ codeOpen, onRestart }: { codeOpen: boolean; onRestart: () => void }) {
   const [state, formAction, pending] = useActionState(requestMagicLink, initial);
   const [codeState, codeAction, codePending] = useActionState(verifyCode, initial);
   const [pwState, pwAction, pwPending] = useActionState(signInWithPassword, initial);
@@ -28,7 +28,7 @@ function LoginFlow({ onRestart }: { onRestart: () => void }) {
           <Wordmark size={40} />
         </Link>
         <h1 className="mt-4 font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.03em]">sign in</h1>
-        <p className="mt-2 text-[15px] text-stone-600">Invite only for now. Enter your email and we&apos;ll send a sign-in code.</p>
+        <p className="mt-2 text-[15px] text-stone-600">Invite only for now. Sign in with your email and password.</p>
         <div className="mt-4 flex flex-wrap gap-1.5">
           <Chip tone="works">
             <span aria-hidden="true">✓</span> works on you
@@ -83,48 +83,45 @@ function LoginFlow({ onRestart }: { onRestart: () => void }) {
             </Button>
           </div>
         ) : (
-          <form action={formAction} className="mt-8 space-y-3">
-            <Field label="Email" srOnly>
-              <Input
-                type="email"
-                name="email"
-                required
-                autoComplete="email"
-                inputMode="email"
-                defaultValue={state.email ?? ""}
-                placeholder="you@example.com"
-              />
-            </Field>
-            <Button type="submit" variant="primary" block disabled={pending} aria-busy={pending || undefined}>
-              {pending ? "Sending…" : "Send sign-in code"}
-            </Button>
-            {state.status === "error" && <Notice tone="error">{state.message}</Notice>}
-          </form>
-        )}
-
-        {state.status === "idle" || state.status === "error" ? (
           <>
-          <PasskeySignIn />
-          <details className="mt-6 text-sm" open={pwState.status === "error"}>
-            <summary className="tap inline-flex cursor-pointer items-center text-stone-600">Sign in with password</summary>
-            <form action={pwAction} className="mt-3 space-y-3">
+            <form action={pwAction} className="mt-8 space-y-3">
               <Field label="Email" srOnly>
-                <Input type="email" name="email" required autoComplete="username" defaultValue={pwState.email ?? ""} placeholder="Email" />
+                <Input type="email" name="email" required autoComplete="username" inputMode="email" defaultValue={pwState.email ?? ""} placeholder="Email" />
               </Field>
               <Field label="Password" srOnly>
                 <Input type="password" name="password" required autoComplete="current-password" placeholder="Password" />
               </Field>
-              <Button type="submit" variant="secondary" block disabled={pwPending} aria-busy={pwPending || undefined}>
-                {pwPending ? "Signing in…" : "Sign in with password"}
+              <Button type="submit" variant="primary" block disabled={pwPending} aria-busy={pwPending || undefined}>
+                {pwPending ? "Signing in…" : "Sign in"}
               </Button>
               {pwState.status === "error" && <Notice tone="error">{pwState.message}</Notice>}
-              <p className="text-stone-600">
-                Forgot it, or never set one? Sign in with an email code above, then set a new password in Profile.
-              </p>
             </form>
-          </details>
+            <PasskeySignIn />
+            <details className="mt-6 text-sm" open={codeOpen || state.status === "error"}>
+              <summary className="tap inline-flex cursor-pointer items-center font-medium text-stone-900 underline underline-offset-2">
+                First time here, or forgot your password?
+              </summary>
+              <form action={formAction} className="mt-3 space-y-3">
+                <p className="text-stone-600">We&apos;ll email you a sign-in code. Once you&apos;re in, set a password in Profile.</p>
+                <Field label="Email for your code" srOnly>
+                  <Input
+                    type="email"
+                    name="email"
+                    required
+                    autoComplete="email"
+                    inputMode="email"
+                    defaultValue={state.email ?? pwState.email ?? ""}
+                    placeholder="you@example.com"
+                  />
+                </Field>
+                <Button type="submit" variant="secondary" block disabled={pending} aria-busy={pending || undefined}>
+                  {pending ? "Sending…" : "Email me a code"}
+                </Button>
+                {state.status === "error" && <Notice tone="error">{state.message}</Notice>}
+              </form>
+            </details>
           </>
-        ) : null}
+        )}
       </div>
     </main>
   );
