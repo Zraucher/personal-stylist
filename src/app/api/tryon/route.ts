@@ -32,8 +32,7 @@ async function falEdit(key: string, prompt: string, image_urls: string[]): Promi
 }
 
 export async function POST(req: NextRequest) {
-  const { HF_API_KEY_ID, HF_API_KEY_SECRET, FAL_KEY: fal } = process.env;
-  const hf = HF_API_KEY_ID && HF_API_KEY_SECRET ? `${HF_API_KEY_ID}:${HF_API_KEY_SECRET}` : null;
+  const { HF_CREDENTIALS: hf, FAL_KEY: fal } = process.env;
   if (!hf && !fal) return fail("Try-on isn't switched on yet.", 503);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Couldn't read that outfit. Refresh and try again.", 400);
