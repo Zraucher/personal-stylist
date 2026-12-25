@@ -2,7 +2,7 @@
 
 export const MFA_PATH = "/login/verify";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/privacy", "/help", "/o/", "/offline", "/api/cron/", "/api/alerts/"];
+const PUBLIC_PATHS = ["/login", "/auth", "/privacy", "/terms", "/help", "/o/", "/offline", "/api/cron/", "/api/alerts/"];
 // The marketing home page is public for everyone; signed-in visitors see it too, with an "Open the app" button.
 const PUBLIC_EXACT = ["/"];
 

@@ -34,6 +34,7 @@ export function LandingFooter({ signedIn }: { signedIn: boolean }) {
               </li>
               <li><Link href="/help" className={link}>Help</Link></li>
               <li><Link href="/privacy" className={link}>Privacy</Link></li>
+              <li><Link href="/terms" className={link}>Terms</Link></li>
             </ul>
           </nav>
         </div>

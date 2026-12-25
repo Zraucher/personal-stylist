@@ -36,6 +36,7 @@ test("gate: aal1 with a factor reaches only public pages and the verify step", (
   assert.equal(gate(MFA_PATH, true, true), null);
   assert.equal(gate("/auth/signout", true, true), null);
   assert.equal(gate("/privacy", true, true), null);
+  assert.equal(gate("/terms", false, false), null);
 });
 
 test("gate: fully signed in skips the login and verify pages", () => {

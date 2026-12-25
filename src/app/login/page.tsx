@@ -143,6 +143,17 @@ function LoginFlow({ codeOpen, onRestart }: { codeOpen: boolean; onRestart: () =
             </details>
           </>
         )}
+        <p className="mt-6 text-sm text-stone-500">
+          By signing in you agree to our{" "}
+          <Link href="/terms" className="underline underline-offset-2 hover:text-stone-900">
+            terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-stone-900">
+            privacy policy
+          </Link>
+          .
+        </p>
       </div>
     </main>
   );

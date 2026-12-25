@@ -77,7 +77,7 @@ export default function HelpPage() {
             ))}
           </section>
           <p className="text-sm text-stone-600">
-            How we handle your data: <Link className="font-semibold underline underline-offset-2" href="/privacy">privacy</Link>.
+            How we handle your data: <Link className="font-semibold underline underline-offset-2" href="/privacy">privacy</Link>. The rules for using valette: <Link className="font-semibold underline underline-offset-2" href="/terms">terms</Link>.
           </p>
         </div>
       </main>
