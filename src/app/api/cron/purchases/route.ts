@@ -34,10 +34,11 @@ export async function GET(req: NextRequest) {
   let scanned = 0;
   let found = 0;
   let failed = 0;
+  const until = started + 240_000;
   for (const r of data) {
-    if (Date.now() - started > 200_000) break;
+    if (Date.now() > until) break;
     try {
-      found += await scanGmail(r.user_id as string);
+      found += await scanGmail(r.user_id as string, until);
       scanned++;
     } catch (e) {
       failed++;

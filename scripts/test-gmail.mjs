@@ -19,6 +19,13 @@ test("order text keeps bought items, drops personal details and recommendations"
   assert.ok(looksLikeClothingOrder("Your order is confirmed!", text));
 });
 
+test("an advert above its own add to cart button is dropped", () => {
+  const a = (slug, label) => `<a href="${tracker(`https://shop.example.com/products/${slug}`)}">${label}</a>`;
+  const { text } = orderText(`<p>Order 5001</p><p>${a("box-tee", "")}</p><p>Box Tee | Black XL $33.00</p><p>${a("curve-tee", "")}</p><p>Curve Tee | Black $38.00 ${a("curve-tee", "Add to cart")}</p>`);
+  assert.match(text, /Box Tee \| Black XL \$33\.00/);
+  assert.doesNotMatch(text, /Curve/);
+});
+
 test("address before the items is dropped, items stay", () => {
   const { text } = orderText("Order 77\nShipping address\nJamie Example\n12 Sample Street\nTown\nState 00000\nUS\n+1 555 000 1111\nMock Neck Tee White L $11.00");
   assert.doesNotMatch(text, /Jamie|Sample|00000/);
@@ -48,6 +55,9 @@ test("closet match needs brand, colour and style", () => {
   assert.ok(!alreadyOwned(f("Mock Neck T-Shirt", "TS36", "Black"), closet));
   assert.ok(alreadyOwned(f("Renamed", "Acme", null, "https://shop.acme.com/products/hyper-overshirt-cadet"), closet));
   assert.ok(!alreadyOwned(f("Crewneck Tee", null, "Black"), closet));
+  // The email's product line read as the brand, sold from the store's own shop address.
+  assert.ok(alreadyOwned(f("Overshirt", "Hyper", "Cadet Blue", "https://acme-clothing.myshopify.com/products/hyper-overshirt-cadet"), closet));
+  assert.ok(!alreadyOwned(f("Overshirt", "Hyper", "Cadet Blue", "https://other-shop.com/products/hyper-overshirt-cadet"), closet));
 });
 
 test("the shipped email repeats the confirmed one", () => {

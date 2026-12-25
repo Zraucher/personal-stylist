@@ -69,7 +69,13 @@ export function orderText(raw: string): { text: string; links: string[] } {
     .replace(/ ?\n[ \n]*/g, "\n")
     .trim();
   // Everything after the recommendations is not part of the order.
-  const rec = t.search(RECOMMENDED);
+  let rec = t.search(RECOMMENDED);
+  // An "Add to cart" button comes after its advert, so cut from where that product's own link first showed.
+  const button = rec > 0 && t.slice(0, rec).match(/\[L\d+\]\s*$/);
+  if (button) {
+    const advert = t.lastIndexOf(button[0].trim(), button.index! - 1);
+    rec = advert >= 0 ? advert : button.index!;
+  }
   if (rec > 0 && PRICE.test(t.slice(0, rec))) t = t.slice(0, rec);
   // The address block: cut from it when the items came first, otherwise drop the lines it takes up.
   for (let i = 0; i < 6; i++) {
@@ -98,9 +104,10 @@ export const isAddOn = (name: string) => ADD_ON.test(name);
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().normalize("NFKD").replace(/t-?shirts?\b/g, "tee").replace(/crew ?neck/g, "crew").replace(/[^a-z0-9]+/g, " ").trim();
 const FILLER = new Set(["the", "fit", "classic", "signature", "relaxed", "slim", "regular", "mens", "womens", "men", "women", "s", "bundle", "pack", "of", "2", "3", "4", "5", "6"]);
 const tokens = (name: string, drop: string) => new Set(norm(name).split(" ").filter((w) => w && !FILLER.has(w) && !norm(drop).split(" ").includes(w)));
-const pathOf = (u: string | null) => {
+const partsOf = (u: string | null) => {
   try {
-    return u ? new URL(u).pathname.replace(/\/$/, "").split("/").at(-1)! : null;
+    const { hostname, pathname } = new URL(u!);
+    return { host: hostname.replace(/[^a-z0-9]/g, ""), page: pathname.replace(/\/$/, "").split("/").at(-1)! };
   } catch {
     return null;
   }
@@ -109,10 +116,13 @@ const pathOf = (u: string | null) => {
 /** Same brand, colour and style as something already in the closet. */
 export function alreadyOwned(f: Pick<Found, "name" | "brand" | "color" | "url">, closet: Owned[]): boolean {
   const brand = norm(f.brand).replace(/ /g, "");
+  const link = partsOf(f.url);
   return closet.some((c) => {
     const cb = norm(c.brand).replace(/ /g, "");
+    // Same product page at the closet brand's own shop, even when the email names a product line as the brand.
+    if (link?.page && cb && link.host.includes(cb) && link.page === partsOf(c.source_page_url)?.page) return true;
     if (!brand || !cb || !(brand.includes(cb) || cb.includes(brand))) return false;
-    if (f.url && pathOf(f.url) === pathOf(c.source_page_url)) return true;
+    if (link?.page && link.page === partsOf(c.source_page_url)?.page) return true;
     const color = norm(f.color);
     const theirs = (c.colors ?? []).map((x) => norm(x.name));
     if (!color || !theirs.some((x) => x && (x === color || ` ${color} `.includes(` ${x} `) || ` ${x} `.includes(` ${color} `)))) return false;
