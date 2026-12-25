@@ -77,7 +77,7 @@ function hue(hex: string): number {
   return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
 }
 
-function isNeutral(name: string, hex: string | null): boolean {
+export function isNeutral(name: string, hex: string | null): boolean {
   if (NEUTRAL_NAMES.test(name.toLowerCase())) return true;
   return hex ? chroma(hex) < 14 : false;
 }

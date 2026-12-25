@@ -7,10 +7,12 @@ import { SCENARIOS } from "@/lib/gaps/unlock";
 import { signedImageUrls } from "@/lib/closet/images";
 import { loadRatings } from "@/lib/taste/load";
 import { buildTaste } from "@/lib/taste/profile";
-import { comboKey, groupSlots, rankReplacements } from "@/lib/taste/lab";
+import { comboKey, pickStack } from "@/lib/taste/lab";
+import { checkOutfit } from "@/lib/outfit/composition";
 import { ButtonLink, EmptyState, Notice, PageHeader } from "@/components/ui";
 import ClosetSubnav from "../ClosetSubnav";
-import LabClient, { type LabOutfit, type LabPiece } from "./LabClient";
+import LabClient, { type LabOutfit } from "./LabClient";
+import type { LabPiece } from "./piece";
 
 const STACK = 10;
 type Draft = { items: ClosetPiece[]; occasion: Occasion | null; source: "lab" | "daily"; weather: LabOutfit["weather"]; context: string };
@@ -59,48 +61,37 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
   const start = rated.length % SCENARIOS.length;
   const lists = SCENARIOS.map((_, i) => SCENARIOS[(start + i) % SCENARIOS.length]).map((s) => ({
     s,
-    cands: buildCandidates(closet, s.day, { occasion: s.occasion, today }, ctx.scoreColor, ctx.scoreStyle, { limit: 6, taste }).candidates,
+    cands: buildCandidates(closet, s.day, { occasion: s.occasion, today }, ctx.scoreColor, ctx.scoreStyle, { limit: 40, taste }).candidates,
   }));
-  for (let round = 0; round < 6 && drafts.length < STACK; round++) {
-    for (const { s, cands } of lists) {
-      const c = cands[round];
-      if (!c || drafts.length >= STACK) continue;
-      const key = comboKey(c.items.map((p) => p.id));
-      if (seen.has(key)) continue;
-      seen.add(key);
-      drafts.push({
-        items: c.items,
-        occasion: s.occasion,
-        source: "lab",
-        weather: { feelsMin: s.day.feelsMin, feelsMax: s.day.feelsMax, season: s.day.season, label: s.label },
-        context: `For ${s.label}`,
-      });
-    }
+  // The pieces in the last stack they rated count as shown, so a bright polo doesn't lead every visit.
+  const known = (ids: string[]) => ids.map((id) => byId.get(id)).filter((p): p is ClosetPiece => !!p);
+  const recent = [...drafts.map((d) => d.items), ...rated.slice(0, STACK).map((r) => known(r.itemIds))];
+  for (const { list, pick } of pickStack(lists.map((l) => l.cands), seen, STACK - drafts.length, recent)) {
+    const { s } = lists[list];
+    drafts.push({
+      items: pick.items,
+      occasion: s.occasion,
+      source: "lab",
+      weather: { feelsMin: s.day.feelsMin, feelsMax: s.day.feelsMax, season: s.day.season, label: s.label },
+      context: `For ${s.label}`,
+    });
   }
 
-  const withOptions = drafts.map((d) => ({
-    d,
-    groups: groupSlots(d.items).map((g) => ({ g, options: rankReplacements(d.items, g.pieces[0], closet, ctx.scoreColor, ctx.scoreStyle, { taste, limit: 6 }) })),
-  }));
   const path = (p: ClosetPiece) => (p as ClosetPiece & { imagePath?: string | null }).imagePath ?? null;
-  const urls = await signedImageUrls(
-    supabase,
-    withOptions.flatMap(({ d, groups }) => [...d.items, ...groups.flatMap((x) => x.options)].map(path))
-  );
-  const view = (p: ClosetPiece): LabPiece => ({ id: p.id, name: p.name, category: p.category, subcategory: p.subcategory, colors: p.colors, url: urls[path(p) ?? ""] ?? null });
-  const outfits: LabOutfit[] = withOptions.map(({ d, groups }) => ({
-    key: comboKey(d.items.map((p) => p.id)),
+  const urls = drafts.length ? await signedImageUrls(supabase, closet.map(path)) : {};
+  const pieces: LabPiece[] = closet.map((p) => ({ id: p.id, name: p.name, category: p.category, subcategory: p.subcategory, colors: p.colors, url: urls[path(p) ?? ""] ?? null }));
+  const outfits: LabOutfit[] = drafts.map((d) => ({
     itemIds: d.items.map((p) => p.id),
     occasion: d.occasion,
     source: d.source,
     weather: d.weather,
     context: d.context,
-    rows: groups.map(({ g, options }) => ({ slot: g.slot, label: g.label, pieces: g.pieces.map(view), replaceId: g.pieces[0].id, options: options.map(view) })),
+    check: checkOutfit(d.items, ctx.scoreColor, ctx.scoreStyle),
   }));
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Outfit Lab" subtitle="Rate outfits from your closet. Each rating teaches us what you love, so your picks and shopping ideas get closer to you." />
+      <PageHeader title="Outfit Lab" subtitle="Start from our suggestion, swap any piece to make it yours, then rate it. Each rating brings your picks and shopping ideas closer to you." />
       <ClosetSubnav />
       {notice && <Notice tone="warn">{notice}</Notice>}
       {outfits.length === 0 ? (
@@ -114,7 +105,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
           }
         />
       ) : (
-        <LabClient key={outfits.map((o) => o.key).join(";")} outfits={outfits} />
+        <LabClient outfits={outfits} closet={pieces} />
       )}
     </div>
   );

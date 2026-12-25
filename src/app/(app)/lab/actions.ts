@@ -4,18 +4,25 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { localDate } from "@/lib/today/weather";
 import { REASON_IDS } from "@/lib/taste/reasons";
+import { loadStyleContext } from "@/lib/profile/context";
+import { loadCloset } from "@/lib/today/recommend";
+import { loadTaste } from "@/lib/taste/load";
+import { rankChoices } from "@/lib/taste/lab";
 
 const Rating = z.enum(["love", "neutral", "not"]);
 const Reasons = z.array(z.string().refine((r) => REASON_IDS.has(r))).max(16);
 const Id = z.string().uuid();
 
+const Occasion = z.enum(["office", "casual", "dinner", "event", "active", "travel"]).nullable();
+const Weather = z
+  .object({ feelsMin: z.number(), feelsMax: z.number(), season: z.enum(["spring", "summer", "fall", "winter"]), label: z.string().max(60) })
+  .nullable();
+
 const Input = z.object({
   itemIds: z.array(Id).min(1).max(12),
-  occasion: z.enum(["office", "casual", "dinner", "event", "active", "travel"]).nullable(),
+  occasion: Occasion,
   source: z.enum(["lab", "daily"]),
-  weather: z
-    .object({ feelsMin: z.number(), feelsMax: z.number(), season: z.enum(["spring", "summer", "fall", "winter"]), label: z.string().max(60) })
-    .nullable(),
+  weather: Weather,
   rating: Rating,
   reasons: Reasons,
   slots: z
@@ -34,6 +41,29 @@ const Input = z.object({
 });
 
 export type LabRatingInput = z.input<typeof Input>;
+
+const ChoiceInput = z.object({ rest: z.array(Id).max(12), kind: z.string().max(80), occasion: Occasion, weather: Weather });
+export type LabChoiceInput = z.input<typeof ChoiceInput>;
+export type LabChoices = { suits: string[]; others: string[] };
+
+/** Closet pieces of one kind that could join the rest of an outfit, best first. Nothing is saved. */
+export async function labChoices(raw: LabChoiceInput): Promise<LabChoices | { error: string }> {
+  const p = ChoiceInput.safeParse(raw);
+  if (!p.success) return { error: "Couldn't load your pieces. Try again." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "You're signed out. Sign in again to keep going." };
+
+  // loadCloset only returns this person's pieces, so anyone else's id is simply not found.
+  const [ctx, closet] = await Promise.all([loadStyleContext(supabase, user.id), loadCloset(supabase, user.id)]);
+  const taste = await loadTaste(supabase, user.id, closet);
+  const rest = closet.filter((c) => p.data.rest.includes(c.id));
+  if (rest.length !== new Set(p.data.rest).size) return { error: "Some of those pieces aren't in your closet anymore." };
+  const { suits, others } = rankChoices(rest, p.data.kind, closet, ctx.scoreColor, ctx.scoreStyle, { taste, weather: p.data.weather, occasion: p.data.occasion });
+  return { suits: suits.map((c) => c.id), others: others.map((c) => c.id) };
+}
 
 /** Save one rated outfit and its rows. Every piece must be in the signed-in person's closet. */
 export async function saveLabRating(raw: LabRatingInput): Promise<{ ok: true } | { ok: false; error: string }> {

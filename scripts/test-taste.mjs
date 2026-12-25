@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { buildCandidates } from "../src/lib/today/candidates.ts";
 import { buildTaste, pairKey, tasteScore } from "../src/lib/taste/profile.ts";
 import { reasonOptions, REASON_IDS } from "../src/lib/taste/reasons.ts";
-import { comboKey, groupSlots, rankReplacements, slotOf } from "../src/lib/taste/lab.ts";
+import { comboKey, groupSlots, pickStack, rankChoices, slotOf } from "../src/lib/taste/lab.ts";
 
 const palette = { best_colors: ["black", "navy", "white", "olive"], avoid_colors: [], confidence: null };
 const style = { dislikes: [], fabrics_preferred: [], fabrics_avoid: [], silhouettes_preferred: [], silhouettes_avoid: [] };
@@ -106,10 +106,40 @@ test("lab rows: slots, dress label, layers with the top, accessories", () => {
   assert.equal(comboKey(["b", "a"]), comboKey(["a", "b"]));
 });
 
-test("replacements keep the kind, skip pieces in the outfit, and follow taste", () => {
-  const outfit = [tee, shorts, sneakers];
-  const r = rankReplacements(outfit, tee, [...closet, jacket], palette, style);
-  assert.ok(r.length >= 2 && r.every((p) => p.category === "top" && p.id !== tee.id));
+test("choices keep the kind, skip pieces in the outfit, and follow taste", () => {
+  const rest = [shorts, sneakers];
+  const r = rankChoices(rest, "top", [...closet, jacket], palette, style);
+  assert.deepEqual(r.suits.map((p) => p.id).sort(), [tee.id, polo.id, henley.id].sort());
+  assert.deepEqual(rankChoices([...rest, tee], "top", closet, palette, style).suits.map((p) => p.id).sort(), [polo.id, henley.id].sort());
   const t = buildTaste([{ itemIds: [henley.id], rating: "love", reasons: [], slots: [{ slot: "top", rating: "love", reasons: [], itemIds: [henley.id] }] }], closet);
-  assert.equal(rankReplacements(outfit, tee, closet, palette, style, { taste: t })[0].id, henley.id);
+  assert.equal(rankChoices(rest, "top", closet, palette, style, { taste: t }).suits[0].id, henley.id);
+  assert.deepEqual(rankChoices(rest, "other", [...closet, belt], palette, style).suits.map((p) => p.id), [belt.id]);
+});
+
+test("choices that miss the season or dress level come last but stay reachable", () => {
+  const wool = piece({ category: "top", subcategory: "sweater", warmth: 5, seasons: ["winter"] });
+  const tux = piece({ category: "top", subcategory: "dress shirt", formality: 5 });
+  const gone = piece({ category: "top", subcategory: "tee", status: "laundry" });
+  const all = [...closet, wool, tux, gone];
+  const r = rankChoices([shorts, sneakers], "top", all, palette, style, { weather: day, occasion: "casual" });
+  assert.deepEqual(r.suits.map((p) => p.id).sort(), [tee.id, polo.id, henley.id].sort());
+  assert.deepEqual(r.others.map((p) => p.id).sort(), [wool.id, tux.id].sort());
+  assert.ok(rankChoices([shorts, sneakers], "top", all, palette, style, { occasion: "casual" }).suits.includes(wool), "no weather: only the dress level counts");
+});
+
+test("a stack shows a standout piece once while other outfits are left", () => {
+  const loud = piece({ category: "top", subcategory: "polo", colors: [{ name: "coral", hex: "#ff5a3c" }] });
+  const bottoms = [1, 2, 3, 4].map(() => piece({ category: "bottom", subcategory: "chinos" }));
+  const tops = [1, 2, 3].map(() => piece({ category: "top", subcategory: "tee" }));
+  const combo = (t) => bottoms.map((b) => ({ items: [t, b] }));
+  const list = [...combo(loud), ...tops.flatMap(combo)]; // the loud polo ranks first everywhere
+  const times = (stack, p) => stack.filter((x) => x.pick.items.includes(p)).length;
+  const stack = pickStack([list, list], new Set(), 8);
+  assert.equal(stack.length, 8);
+  assert.equal(times(stack, loud), 1);
+  for (const p of [...tops, ...bottoms]) assert.ok(times(stack, p) <= 3);
+  assert.equal(new Set(stack.map((x) => comboKey(x.pick.items.map((p) => p.id)))).size, 8, "no combination twice");
+  assert.equal(times(pickStack([list], new Set(), 6, [[loud, bottoms[0]]]), loud), 0, "shown last time: sits this one out");
+  assert.equal(pickStack([combo(loud)], new Set(), 4).length, 4, "a tiny closet still fills the stack");
+  assert.equal(pickStack([combo(loud)], new Set([comboKey([loud.id, bottoms[0].id])]), 4).length, 3, "rated combinations stay out");
 });
