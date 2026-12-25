@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { addBrand, deleteBrand, saveAccount, saveColor, saveMeasurements, saveStyle } from "./actions";
+import { choices, formatHeight, splitHeight } from "@/lib/profile/height";
 import { colorSeason, EYES, HAIRS, SKINS, UNDERTONES, type Features } from "@/lib/profile/season";
 import { compressImage } from "@/lib/closet/compress";
 import { cameraSupported, SelfieCamera } from "./SelfieCamera";
@@ -301,7 +302,6 @@ export type MeasurementsData = {
   sizing_notes: string;
 };
 const M_FIELDS: Array<[keyof MeasurementsData, string]> = [
-  ["height_in", "Height"],
   ["inseam_in", "Inseam"],
   ["shoulders_in", "Shoulders"],
   ["chest_bust_in", "Chest / bust"],
@@ -311,12 +311,39 @@ const M_FIELDS: Array<[keyof MeasurementsData, string]> = [
   ["sleeve_in", "Sleeve"],
 ];
 
+function HeightInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  const h = value == null ? null : splitHeight(value);
+  return (
+    <fieldset className="col-span-2 space-y-1.5">
+      <legend className="block text-sm font-medium text-stone-700">Height</legend>
+      <div className="grid grid-cols-2 gap-3">
+        <Select aria-label="Height, feet" value={h?.ft ?? ""} onChange={(ev) => onChange(ev.target.value === "" ? null : Number(ev.target.value) * 12 + (h?.inch ?? 0))}>
+          <option value="">Feet</option>
+          {choices([3, 4, 5, 6, 7], h?.ft).map((n) => (
+            <option key={n} value={n}>
+              {n} ft
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Height, inches" disabled={!h} value={h?.inch ?? ""} onChange={(ev) => h && onChange(h.ft * 12 + Number(ev.target.value))}>
+          {!h && <option value="">Inches</option>}
+          {choices([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], h?.inch).map((n) => (
+            <option key={n} value={n}>
+              {n} in
+            </option>
+          ))}
+        </Select>
+      </div>
+    </fieldset>
+  );
+}
+
 export function MeasurementsCard({ data }: { data: MeasurementsData }) {
   const e = useEditor<MeasurementsData>("measurements", data, (v) => saveMeasurements(v));
   return (
     <Card
       id="fit"
-      title="Measurements (inches)"
+      title="Measurements"
       editing={e.editing}
       locked={e.locked}
       saved={e.saved}
@@ -326,10 +353,11 @@ export function MeasurementsCard({ data }: { data: MeasurementsData }) {
       pending={e.pending}
       error={e.error}
       view={
-        M_FIELDS.every(([k]) => data[k] == null) && !data.rise_target_in && !data.sizing_notes ? (
+        data.height_in == null && M_FIELDS.every(([k]) => data[k] == null) && !data.rise_target_in && !data.sizing_notes ? (
           <EmptyState compact title="No measurements yet. Add them with Edit so fit checks know your size." />
         ) : (
         <Dl>
+          <Row label="Height">{data.height_in != null ? formatHeight(data.height_in) : null}</Row>
           {M_FIELDS.map(([k, label]) => (
             <Row key={k} label={label}>
               {data[k] != null ? `${data[k]} in` : null}
@@ -342,8 +370,9 @@ export function MeasurementsCard({ data }: { data: MeasurementsData }) {
       }
     >
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <HeightInput value={e.v.height_in} onChange={(height_in) => e.setV({ ...e.v, height_in })} />
         {M_FIELDS.map(([k, label]) => (
-          <Field key={k} label={label}>
+          <Field key={k} label={`${label} (in)`}>
             <Input
               type="number"
               inputMode="decimal"

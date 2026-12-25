@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
+import { issueText, tag } from "@/lib/profile/limits";
 import { ALL_SLOT_IDS } from "@/lib/profile/photo-slots";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -18,7 +19,7 @@ const text = (max: number) =>
     .trim()
     .max(max)
     .transform((v) => (v === "" ? null : v));
-const tags = z.array(z.string().trim().min(1).max(60)).max(40);
+const tags = z.array(tag).max(40);
 const num = z.number().min(0).max(400).nullable();
 
 async function currentUser() {
@@ -30,7 +31,7 @@ async function currentUser() {
 }
 
 function fail(e: z.ZodError): Result {
-  return { ok: false, error: e.issues[0]?.message ?? "Check the form and try again." };
+  return { ok: false, error: issueText(e) };
 }
 
 // ---------------------------------------------------------------------------
@@ -117,7 +118,7 @@ export async function saveColor(raw: z.input<typeof Color>): Promise<Result> {
 // ---------------------------------------------------------------------------
 // Style preferences
 // ---------------------------------------------------------------------------
-const Fabric = z.object({ name: z.string().trim().min(1).max(60), strength: z.enum(["soft", "hard"]) });
+const Fabric = z.object({ name: tag, strength: z.enum(["soft", "hard"]) });
 const Style = z.object({
   aesthetic_statement: text(800),
   loves: tags,
