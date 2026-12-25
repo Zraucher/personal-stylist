@@ -14,6 +14,9 @@ import {
 } from "./ProfileEditor";
 import ProfilePhotos from "./ProfilePhotos";
 import SecurityCard from "./SecurityCard";
+import GmailCard, { type GmailState } from "./GmailCard";
+import { gmailConfigured } from "@/lib/gmail/google";
+import { createAdminClient } from "@/lib/supabase/admin";
 import AppCard from "@/components/pwa/AppCard";
 
 const strs = (xs: unknown): string[] => (Array.isArray(xs) ? xs.filter((x): x is string => typeof x === "string") : []);
@@ -27,20 +30,33 @@ export const metadata = { title: "Profile · valette" };
 
 const n = (v: unknown): number | null => (typeof v === "number" ? v : v != null && v !== "" && !Number.isNaN(Number(v)) ? Number(v) : null);
 
-export default async function ProfilePage() {
+/** Null hides the card: the Google keys aren't set up, or the lookup failed. */
+async function gmailState(uid: string): Promise<GmailState | null> {
+  if (!gmailConfigured()) return null;
+  // The table is closed to browsers because it holds the token, so read it as the server, for this person only.
+  const { data, error } = await createAdminClient().from("gmail_links").select("broken, last_scan_at").eq("user_id", uid).maybeSingle();
+  if (error) return null;
+  if (!data) return { status: "off", lastScan: null };
+  const lastScan = data.last_scan_at ? new Date(data.last_scan_at as string).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : null;
+  return { status: data.broken ? "broken" : "on", lastScan };
+}
+
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ gmail?: string }> }) {
+  const { gmail: gmailResult } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   const uid = user!.id;
 
-  const [{ data: profile }, { data: color }, { data: m }, { data: style }, { data: brands }, { data: photos }] = await Promise.all([
+  const [{ data: profile }, { data: color }, { data: m }, { data: style }, { data: brands }, { data: photos }, gmail] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
     supabase.from("color_profiles").select("*").eq("user_id", uid).maybeSingle(),
     supabase.from("measurements").select("*").eq("user_id", uid).maybeSingle(),
     supabase.from("style_prefs").select("*").eq("user_id", uid).maybeSingle(),
     supabase.from("brands").select("id, name, status, note").eq("user_id", uid).order("created_at", { ascending: true }),
     supabase.from("profile_photos").select("slot, image_path").eq("user_id", uid),
+    gmailState(uid),
   ]);
 
   const signed = await signedImageUrls(
@@ -140,6 +156,8 @@ export default async function ProfilePage() {
 
       <AppCard emailAlerts={(profile?.email_alerts as boolean | undefined) ?? true} notifyPrompted={profile?.notify_prompted === true} />
       </ProfileEditing>
+
+      {gmail && <GmailCard gmail={gmail} result={gmailResult} />}
 
       <SecurityCard />
 

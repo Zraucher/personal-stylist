@@ -1,0 +1,129 @@
+// Pure: turn an order email into safe text for the AI, and compare what it finds with the closet. Plain Node can test it.
+import { guessCategory } from "../closet/guess.ts";
+import { cleanLink } from "../retail/link.ts";
+
+export type Found = { name: string; brand: string | null; color: string | null; size: string | null; price: number | null; quantity: number; url: string | null };
+export type Owned = { name: string | null; brand: string | null; colors: Array<{ name: string }> | null; source_page_url: string | null };
+
+type Part = { mimeType?: string; body?: { data?: string }; parts?: Part[] };
+
+/** The message's HTML body, or its plain text when there is none. */
+export function bodyOf(payload: Part | undefined): string {
+  const find = (p: Part | undefined, type: string): string => {
+    if (!p) return "";
+    if (p.mimeType === type && p.body?.data) return Buffer.from(p.body.data, "base64url").toString("utf8");
+    for (const c of p.parts ?? []) {
+      const hit = find(c, type);
+      if (hit) return hit;
+    }
+    return "";
+  };
+  return find(payload, "text/html") || find(payload, "text/plain");
+}
+
+/** The store's own product page inside a link, including one wrapped by an email click tracker. Never opens the link. */
+export function productLink(href: string): string | null {
+  let s = href.replace(/&amp;/g, "&");
+  for (let i = 0; i < 3; i++) {
+    const m = s.match(/https?:\/\/[\w.-]+\/(?:[\w-]+\/)*products?\/[\w%.-]+/gi)?.at(-1);
+    if (m) return cleanLink(m);
+    try {
+      const next = decodeURIComponent(s);
+      if (next === s) break;
+      s = next;
+    } catch {
+      break;
+    }
+  }
+  return null;
+}
+
+const PRICE = /[$£€]\s?\d/;
+const RECOMMENDED = /you (?:might|may) also (?:like|love)|recommended for you|complete the look|add to (?:cart|bag)|people also bought/i;
+const CUSTOMER = /customer information|(?:shipping|billing|delivery) (?:address|information|details)|(?:ship(?:ping|ped)?|deliver(?:ing)?|billing|bill) ?to\b|shipping: ?$|billing: ?$/im;
+
+/**
+ * The email as short text with everything personal removed: links become [L1], and addresses, emails, phone
+ * and card numbers are dropped. `links` maps each marker to the store's product page.
+ */
+export function orderText(raw: string): { text: string; links: string[] } {
+  const links: string[] = [];
+  const mark = (href: string) => {
+    const url = productLink(href);
+    if (!url) return " ";
+    if (!links.includes(url)) links.push(url);
+    return ` [L${links.indexOf(url) + 1}] `;
+  };
+  let t = raw
+    .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>/gi, (_, href: string) => mark(href))
+    .replace(/<br\s*\/?>|<\/(?:p|div|tr|li|h\d|table)>/gi, "\n")
+    .replace(/<\/td>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/https?:\/\/[^\s<>"')\]]+/gi, (u) => mark(u))
+    .replace(/&nbsp;|&#160;|[\u200b-\u200f\u034f\ufeff]/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&#39;|&rsquo;/gi, "'")
+    .replace(/&reg;|&trade;/gi, "")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n[ \n]*/g, "\n")
+    .trim();
+  // Everything after the recommendations is not part of the order.
+  const rec = t.search(RECOMMENDED);
+  if (rec > 0 && PRICE.test(t.slice(0, rec))) t = t.slice(0, rec);
+  // The address block: cut from it when the items came first, otherwise drop the lines it takes up.
+  for (let i = 0; i < 6; i++) {
+    const at = t.search(CUSTOMER);
+    if (at < 0) break;
+    if (PRICE.test(t.slice(0, at))) {
+      t = t.slice(0, at);
+      break;
+    }
+    t = t.slice(0, at) + t.slice(at).split("\n").slice(7).join("\n");
+  }
+  t = t
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, " ")
+    .replace(/\+?\d[\d ().-]{8,}\d/g, " ")
+    .replace(/^(?:hi|hello|hey|dear|thanks|thank you)\b.*$/gim, " ")
+    .replace(/(?:ending (?:in|with)|\*{2,}|•{2,})\s*\d{2,4}/gi, " ");
+  return { text: t.slice(0, 6000), links };
+}
+
+/** Worth an AI call: mentions an order, a price and some kind of clothing. */
+export const looksLikeClothingOrder = (subject: string, text: string) => /order|purchase|receipt/i.test(`${subject}\n${text}`) && PRICE.test(text) && text.split("\n").some((l) => guessCategory(l) !== null);
+
+const ADD_ON = /\b(?:protection|insurance|gift card|e-?gift|gift wrap|shipping|donation|warranty|free returns?|boost)\b/i;
+export const isAddOn = (name: string) => ADD_ON.test(name);
+
+const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().normalize("NFKD").replace(/t-?shirts?\b/g, "tee").replace(/crew ?neck/g, "crew").replace(/[^a-z0-9]+/g, " ").trim();
+const FILLER = new Set(["the", "fit", "classic", "signature", "relaxed", "slim", "regular", "mens", "womens", "men", "women", "s", "bundle", "pack", "of", "2", "3", "4", "5", "6"]);
+const tokens = (name: string, drop: string) => new Set(norm(name).split(" ").filter((w) => w && !FILLER.has(w) && !norm(drop).split(" ").includes(w)));
+const pathOf = (u: string | null) => {
+  try {
+    return u ? new URL(u).pathname.replace(/\/$/, "").split("/").at(-1)! : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Same brand, colour and style as something already in the closet. */
+export function alreadyOwned(f: Pick<Found, "name" | "brand" | "color" | "url">, closet: Owned[]): boolean {
+  const brand = norm(f.brand).replace(/ /g, "");
+  return closet.some((c) => {
+    const cb = norm(c.brand).replace(/ /g, "");
+    if (!brand || !cb || !(brand.includes(cb) || cb.includes(brand))) return false;
+    if (f.url && pathOf(f.url) === pathOf(c.source_page_url)) return true;
+    const color = norm(f.color);
+    const theirs = (c.colors ?? []).map((x) => norm(x.name));
+    if (!color || !theirs.some((x) => x && (x === color || ` ${color} `.includes(` ${x} `) || ` ${x} `.includes(` ${color} `)))) return false;
+    const drop = `${f.brand ?? ""} ${f.color ?? ""} ${c.brand ?? ""}`;
+    const a = tokens(f.name, drop);
+    const b = tokens(c.name ?? "", drop);
+    const [small, big] = a.size <= b.size ? [a, b] : [b, a];
+    return small.size > 0 && [...small].every((w) => big.has(w)) && (small.size > 1 || big.size === 1);
+  });
+}
+
+/** One entry per order, style, colour and size, however many emails the store sends about it. */
+export const dedupeKey = (order: string | null, f: Pick<Found, "name" | "brand" | "color" | "size">, day: string) =>
+  [norm(order).replace(/ /g, "") || day, norm(f.brand), norm(f.name), norm(f.color), norm(f.size)].join("|").slice(0, 400);

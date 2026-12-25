@@ -34,6 +34,8 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     items.map((i) => i.image_path)
   );
 
+  const { count: found } = await supabase.from("found_purchases").select("id", { count: "exact", head: true }).eq("status", "pending");
+
   // Newest scorecard per item, for the verdict badge.
   const { data: cards } = await supabase.from("scorecards").select("item_id, verdict").order("created_at", { ascending: false });
   const verdicts = new Map<string, string>();
@@ -92,6 +94,17 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
             Clear
           </Link>
         </p>
+      )}
+
+      {!!found && (
+        <Notice>
+          <Link href="/closet/purchases" className="block hover:underline">
+            <span className="font-semibold">
+              {found} new {found === 1 ? "purchase" : "purchases"} found in your email.
+            </span>{" "}
+            Review and add them <span aria-hidden="true">→</span>
+          </Link>
+        </Notice>
       )}
 
       {sourced > 0 && (

@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         <div className="max-w-[65ch] space-y-8">
           <div className="space-y-2">
             <h1 className="font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.03em]">privacy</h1>
-            <p className="text-stone-500">Last updated December 7, 2026</p>
+            <p className="text-stone-500">Last updated December 24, 2026</p>
           </div>
           <section className="space-y-2">
             <p className="text-stone-700">Valette is a private, invite-only styling app. This page explains what we keep about you, why, and how to get it changed or deleted. Questions or requests: <a className="font-semibold underline underline-offset-2" href="mailto:hello@myvalette.com">hello@myvalette.com</a>.</p>
@@ -40,12 +40,14 @@ export default function PrivacyPage() {
               <li>If you vote on a friend&apos;s look: the first name you type is saved in your own browser so you don&apos;t have to type it again. It stays on your device, and clearing your browser&apos;s site data removes it.</li>
               <li>If you turn on notifications: a device address from your browser, used only to send you Valette notifications.</li>
               <li>If you tap See it on me: we send your full-body Profile photo and the outfit&apos;s piece photos to make a picture of you wearing it, and keep that picture with your private photos.</li>
+              <li>If you connect Gmail: once a week we search for order emails and read those to find clothes you bought. We take out the links, addresses, phone numbers and card endings we recognize, then Claude picks out the pieces. We keep only the piece (name, brand, color, size, price, quantity, order date and store link) and the order number, so we don&apos;t show it twice. We never keep the email, and we can&apos;t send, change or delete your mail.</li>
               <li>A running total of what your AI requests cost us each day (a dollar amount, not what you asked), so we can cap each person&apos;s daily use.</li>
             </ul>
           </section>
           <section className="space-y-2">
             <h2 className="font-display text-xl font-bold">How we use it</h2>
             <p className="text-stone-700">Only to give you advice inside Valette: checking outfits and products against your colors and closet, and suggesting what to wear or buy. We don&apos;t sell your data or share it with advertisers.</p>
+            <p className="text-stone-700">Valette&apos;s use of information received from Google APIs follows the <a className="font-semibold underline underline-offset-2" href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Your email is never used for ads or to train AI models.</p>
           </section>
           <section className="space-y-2">
             <h2 className="font-display text-xl font-bold">Who helps us run it</h2>
@@ -58,6 +60,7 @@ export default function PrivacyPage() {
               <li>fal also takes the background out of a clothing photo when the background is too busy to remove on your device. It receives only that photo, only for that.</li>
               <li>Firecrawl and our own page reader fetch product pages you paste or that we suggest. They receive the link, not your details.</li>
               <li>Open-Meteo provides weather for your city, or for where you are if you let your browser share your location (rounded to about a kilometer). It receives the place, not who you are. We don&apos;t keep your location.</li>
+              <li>Google gives us read-only access to your Gmail, only if you connect it.</li>
               <li>If you turn on notifications, your browser&apos;s push service (Apple, Google or Mozilla) delivers them.</li>
             </ul>
             <p className="text-stone-700">Each of them handles your data only to provide their part of the service.</p>
@@ -78,6 +81,7 @@ export default function PrivacyPage() {
               <li>Your account, profile, closet and photos: while your account is open. When you delete something in the app, it&apos;s gone right away.</li>
               <li>If you ask us to delete your account, we delete everything within 30 days.</li>
               <li>Waitlist emails: until we send your invite or you ask to leave. Once you&apos;re invited, your email stays on our invite list while your account is open.</li>
+              <li>Gmail access: until you disconnect it on your Profile. Disconnecting deletes our access key and any found pieces you haven&apos;t added or skipped.</li>
               <li>Daily AI cost totals: while your account is open, deleted with it.</li>
               <li>Votes and comments on a shared look: until the person who shared it deletes the look or their account.</li>
               <li>Our providers may keep routine backups for a short time before they&apos;re overwritten.</li>
