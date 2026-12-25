@@ -98,6 +98,9 @@ export function orderText(raw: string): { text: string; links: string[] } {
 /** Worth an AI call: mentions an order, a price and some kind of clothing. */
 export const looksLikeClothingOrder = (subject: string, text: string) => /order|purchase|receipt/i.test(`${subject}\n${text}`) && PRICE.test(text) && text.split("\n").some((l) => guessCategory(l) !== null);
 
+/** Gmail says "slow down" with a 429, or a 403 that names a rate limit. Any other 403 is a real refusal. */
+export const tooFast = (status: number, reason: unknown) => status === 429 || (status === 403 && /rateLimitExceeded$/i.test(String(reason)));
+
 const ADD_ON = /\b(?:protection|insurance|gift card|e-?gift|gift wrap|shipping|donation|warranty|free returns?|boost)\b/i;
 export const isAddOn = (name: string) => ADD_ON.test(name);
 
@@ -121,14 +124,16 @@ export function alreadyOwned(f: Pick<Found, "name" | "brand" | "color" | "url">,
     const cb = norm(c.brand).replace(/ /g, "");
     // Same product page at the closet brand's own shop, even when the email names a product line as the brand.
     if (link?.page && cb && link.host.includes(cb) && link.page === partsOf(c.source_page_url)?.page) return true;
-    if (!brand || !cb || !(brand.includes(cb) || cb.includes(brand))) return false;
-    if (link?.page && link.page === partsOf(c.source_page_url)?.page) return true;
+    if (brand && (!cb || !(brand.includes(cb) || cb.includes(brand)))) return false;
+    if (brand && link?.page && link.page === partsOf(c.source_page_url)?.page) return true;
     const color = norm(f.color);
     const theirs = (c.colors ?? []).map((x) => norm(x.name));
     if (!color || !theirs.some((x) => x && (x === color || ` ${color} `.includes(` ${x} `) || ` ${x} `.includes(` ${color} `)))) return false;
     const drop = `${f.brand ?? ""} ${f.color ?? ""} ${c.brand ?? ""}`;
     const a = tokens(f.name, drop);
     const b = tokens(c.name ?? "", drop);
+    // No brand in the email: only a distinctive name that matches word for word counts.
+    if (!brand) return a.size > 2 && a.size === b.size && [...a].every((w) => b.has(w));
     const [small, big] = a.size <= b.size ? [a, b] : [b, a];
     return small.size > 0 && [...small].every((w) => big.has(w)) && (small.size > 1 || big.size === 1);
   });

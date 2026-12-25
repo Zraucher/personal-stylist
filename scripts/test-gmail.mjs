@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alreadyOwned, bodyOf, dedupeKey, isAddOn, looksLikeClothingOrder, orderText, productLink } from "../src/lib/gmail/parse.ts";
+import { alreadyOwned, bodyOf, dedupeKey, isAddOn, looksLikeClothingOrder, orderText, productLink, tooFast } from "../src/lib/gmail/parse.ts";
 import { open, seal } from "../src/lib/gmail/seal.ts";
 
 const tracker = (u) => `https://click.example.net/L0/${encodeURIComponent(u + "?utm_source=x&utm_contact=SECRET")}/1/abc`;
@@ -55,9 +55,23 @@ test("closet match needs brand, colour and style", () => {
   assert.ok(!alreadyOwned(f("Mock Neck T-Shirt", "TS36", "Black"), closet));
   assert.ok(alreadyOwned(f("Renamed", "Acme", null, "https://shop.acme.com/products/hyper-overshirt-cadet"), closet));
   assert.ok(!alreadyOwned(f("Crewneck Tee", null, "Black"), closet));
+  // No brand in the email: the whole name has to match.
+  const hoodie = [{ name: "Stick Performance Hoodie", brand: "Acme", colors: [{ name: "midnight black" }], source_page_url: null }];
+  assert.ok(alreadyOwned(f("Stick Performance Hoodie", null, "Midnight Black"), hoodie));
+  assert.ok(!alreadyOwned(f("Performance Hoodie", null, "Midnight Black"), hoodie));
+  assert.ok(!alreadyOwned(f("Stick Performance Hoodie", null, "White"), hoodie));
   // The email's product line read as the brand, sold from the store's own shop address.
   assert.ok(alreadyOwned(f("Overshirt", "Hyper", "Cadet Blue", "https://acme-clothing.myshopify.com/products/hyper-overshirt-cadet"), closet));
   assert.ok(!alreadyOwned(f("Overshirt", "Hyper", "Cadet Blue", "https://other-shop.com/products/hyper-overshirt-cadet"), closet));
+});
+
+test("only rate limits are worth waiting for", () => {
+  assert.ok(tooFast(429));
+  assert.ok(tooFast(403, "userRateLimitExceeded"));
+  assert.ok(tooFast(403, "rateLimitExceeded"));
+  assert.ok(!tooFast(403, "insufficientPermissions"));
+  assert.ok(!tooFast(403));
+  assert.ok(!tooFast(500, "backendError"));
 });
 
 test("the shipped email repeats the confirmed one", () => {

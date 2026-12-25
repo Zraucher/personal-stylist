@@ -1,4 +1,5 @@
 import "server-only";
+import { tooFast } from "./parse";
 
 // Google sign-in for reading Gmail. Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET; without them the Gmail card stays hidden.
 
@@ -47,8 +48,15 @@ export async function revoke(refresh: string): Promise<void> {
   if (!r.ok) throw new Error(`google revoke ${r.status}`);
 }
 
+// Gmail's limit is per person per minute, so together these waits outlast it. Callers leave 65 seconds spare for them.
+const WAITS = [10_000, 20_000, 35_000];
+
 export async function gmailGet<T>(access: string, path: string): Promise<T> {
-  const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, { headers: { Authorization: `Bearer ${access}` }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`gmail ${r.status}`);
-  return (await r.json()) as T;
+  for (let i = 0; ; i++) {
+    const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, { headers: { Authorization: `Bearer ${access}` }, signal: AbortSignal.timeout(15000) });
+    if (r.ok) return (await r.json()) as T;
+    const reason = (await r.json().catch(() => null))?.error?.errors?.[0]?.reason;
+    if (i >= WAITS.length || !tooFast(r.status, reason)) throw new Error(`gmail ${r.status} ${reason ?? ""}`.trim());
+    await new Promise((done) => setTimeout(done, WAITS[i]));
+  }
 }

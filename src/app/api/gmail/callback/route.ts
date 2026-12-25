@@ -42,6 +42,6 @@ export async function GET(request: NextRequest) {
     console.error("gmail connect failed", why(e));
     return back("error");
   }
-  after(() => scanGmail(user.id, Date.now() + 240_000).catch((e) => console.error("first gmail scan failed", why(e))));
+  after(() => scanGmail(user.id, Date.now() + 200_000).catch((e) => console.error("first gmail scan failed", why(e))));
   return back("connected");
 }
