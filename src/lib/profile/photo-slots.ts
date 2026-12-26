@@ -10,6 +10,11 @@ export const PHOTO_GROUPS: PhotoGroup[] = [
       { id: "full_side", label: "Side", hint: "Head to feet, turned 90 degrees." },
       { id: "full_back", label: "Back", hint: "Head to feet, facing away." },
       { id: "full_three_quarter", label: "Three-quarter", hint: "Head to feet, turned about 45 degrees." },
+      { id: "full_front_2", label: "Front 2", hint: "A second front photo, head to feet." },
+      { id: "full_side_2", label: "Other side", hint: "Head to feet, turned 90 degrees the other way." },
+      { id: "full_three_quarter_2", label: "Three-quarter 2", hint: "Head to feet, turned about 45 degrees the other way." },
+      { id: "full_back_three_quarter", label: "Back angle", hint: "Head to feet, facing mostly away." },
+      { id: "full_back_three_quarter_2", label: "Back angle 2", hint: "Head to feet, facing mostly away, turned the other way." },
     ],
   },
   {
