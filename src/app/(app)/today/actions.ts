@@ -7,7 +7,11 @@ import { localDate } from "@/lib/today/weather";
 import { recordWear } from "@/lib/wear";
 import { loadWeekState, savePlanDay } from "@/lib/plan/server";
 import { checkOutfit } from "@/lib/outfit/composition";
-import type { Occasion } from "@/lib/today/candidates";
+import { outfitName, type Occasion } from "@/lib/today/candidates";
+import { loadCloset } from "@/lib/today/recommend";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { editorPieces } from "../lab/closet";
+import type { LabPiece } from "../lab/piece";
 
 const Input = z.object({
   recommendationId: z.string().uuid(),
@@ -66,6 +70,48 @@ export async function respondToOutfit(raw: z.input<typeof Input>): Promise<{ ok:
   }
 
   revalidatePath("/today");
+  return { ok: true };
+}
+
+/** Every closet piece, for changing the outfit of the day. Loaded when editing opens, so Today stays quick. */
+export async function loadEditorCloset(): Promise<LabPiece[] | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user ? editorPieces(supabase, await loadCloset(supabase, user.id)) : null;
+}
+
+const Edit = z.object({ date: z.string().max(10), itemIds: z.array(z.string().uuid()).min(2).max(10) });
+
+/** Replace the pieces in the outfit of the day. Nothing is planned and no picture is made. */
+export async function editDailyOutfit(raw: z.input<typeof Edit>): Promise<{ ok: true } | { ok: false; error: string }> {
+  const p = Edit.safeParse(raw);
+  if (!p.success) return { ok: false, error: "Pick between 2 and 10 pieces." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "You're signed out. Sign in again to save this." };
+
+  const ids = [...new Set(p.data.itemIds)];
+  // loadCloset only returns this person's pieces, so anyone else's id is simply not found.
+  const [closet, { data: prof }] = await Promise.all([loadCloset(supabase, user.id), supabase.from("profiles").select("timezone").eq("id", user.id).maybeSingle()]);
+  if (p.data.date !== localDate((prof?.timezone as string | null) ?? null)) return { ok: false, error: "It's a new day. Reload the page for today's outfit." };
+  const items = ids.flatMap((id) => closet.find((c) => c.id === id) ?? []);
+  if (ids.length < 2 || items.length !== ids.length) return { ok: false, error: "Some of those pieces aren't in your closet anymore. Pick others." };
+
+  // People can only read daily_outfits, so the service role writes it, for this person's row only.
+  const { data, error } = await createAdminClient()
+    .from("daily_outfits")
+    .update({ item_ids: ids, name: outfitName(items).slice(0, 120) })
+    .eq("user_id", user.id)
+    .eq("date", p.data.date)
+    .select("id");
+  if (error || !data?.length) {
+    if (error) console.error("editDailyOutfit failed", error.message);
+    return { ok: false, error: "Couldn't save that. Try again." };
+  }
   return { ok: true };
 }
 

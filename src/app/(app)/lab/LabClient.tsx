@@ -2,15 +2,16 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, ButtonLink, Card, ChipButton, ChipGroup, EmptyState, Eyebrow, Notice, Thumb, cx } from "@/components/ui";
+import { Button, ButtonLink, Card, ChipButton, ChipGroup, EmptyState, Eyebrow, Notice, Thumb } from "@/components/ui";
 import { RATINGS, reasonOptions, type PieceSlot, type RowSlot, type TasteRating } from "@/lib/taste/reasons";
 import { OCCASIONS, outfitName, type ClosetPiece, type Occasion } from "@/lib/today/candidates";
-import { comboKey, groupSlots, isKind, kindOf, slotOf, type SlotGroup } from "@/lib/taste/lab";
+import { comboKey, groupSlots, kindOf, type SlotGroup } from "@/lib/taste/lab";
 import type { Composition } from "@/lib/outfit/composition";
 import { checkOutfitAction, saveOutfit } from "../outfits/actions";
 import { OverallChip, cleanHeadline } from "../outfits/CompositionPanel";
 import { saveLabRating } from "./actions";
 import Choices from "./Choices";
+import PieceEditor, { type Picker } from "./PieceEditor";
 import { pieceName, type LabPiece } from "./piece";
 
 export type LabOutfit = {
@@ -24,20 +25,6 @@ export type LabOutfit = {
 
 type RowState = { rating?: TasteRating; reasons: string[]; swap?: string | "none" };
 type Gap = { label: string; href: string };
-
-/** The open chooser: what the spot is next to, and what is in it now (null while adding). */
-type Picker = { rest: string[]; kind: string; now: string | null };
-
-const MAX_PIECES = 10; // saveOutfit keeps the first ten
-const KINDS = [
-  { kind: "top", label: "Top", choose: "Choose a top" },
-  { kind: "bottom", label: "Bottom", choose: "Choose a bottom" },
-  { kind: "dress", label: "Dress", choose: "Choose a dress" },
-  { kind: "layer", label: "Layer", choose: "Choose a layer" },
-  { kind: "shoe", label: "Shoes", choose: "Choose shoes" },
-  { kind: "other", label: "Accessory", choose: "Choose an accessory" },
-];
-const chooseLabel = (kind: string) => (KINDS.find((k) => k.kind === kind) ?? KINDS[5]).choose;
 
 export default function LabClient({ outfits: fresh, closet }: { outfits: LabOutfit[]; closet: LabPiece[] }) {
   const router = useRouter();
@@ -136,32 +123,10 @@ export default function LabClient({ outfits: fresh, closet }: { outfits: LabOutf
         if (run === checkRun.current) setCheck(c);
       });
   };
-  const pick = (p: LabPiece) => {
-    if (!picker || p.id === picker.now) return;
-    edit(picker.now ? itemIds.map((id) => (id === picker.now ? p.id : id)) : [...itemIds, p.id], slotOf(p));
-    setPicker({ ...picker, now: p.id });
-    setStatus(`${pieceName(p)} is in the outfit.`);
-  };
   const closePicker = () => {
     setPicker(null);
     editorRef.current?.focus();
   };
-  const remove = (p: LabPiece) => {
-    edit(itemIds.filter((id) => id !== p.id), slotOf(p));
-    setStatus(`${pieceName(p)} is out of the outfit.`);
-    closePicker();
-  };
-  const has = (kind: string) => all.filter((p) => isKind(p, kind)).length;
-  const room: Record<string, boolean> = {
-    top: !has("top") && !has("dress"),
-    bottom: !has("bottom") && !has("dress"),
-    dress: !has("top") && !has("bottom") && !has("dress"),
-    layer: has("layer") < 2,
-    shoe: !has("shoe"),
-    other: true,
-  };
-  const addable = all.length >= MAX_PIECES ? [] : KINDS.filter((k) => room[k.kind] && closet.some((p) => isKind(p, k.kind) && !itemIds.includes(p.id)));
-
   const keep = () => {
     setError(null);
     startKeeping(async () => {
@@ -240,63 +205,20 @@ export default function LabClient({ outfits: fresh, closet }: { outfits: LabOutf
               Outfit {index + 1} of {outfits.length}
             </p>
           </div>
-          <div ref={editorRef} tabIndex={-1} role="group" aria-label="Pieces in this outfit" className="grid grid-cols-4 gap-2 sm:gap-3">
-            {all.map((p) => {
-              const on = picker?.now === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-expanded={on}
-                  disabled={locked}
-                  onClick={() => (on ? setPicker(null) : setPicker({ rest: itemIds.filter((id) => id !== p.id), kind: kindOf(p), now: p.id }))}
-                  className={cx(
-                    "tap flex flex-col gap-1 rounded-thumb p-1 text-left ring-1 ring-inset transition-colors duration-200 ease-soft",
-                    on ? "bg-stone-200 ring-stone-900" : "ring-line-strong hover:ring-stone-400"
-                  )}
-                >
-                  <Thumb src={p.url} alt="" item={p} />
-                  <span className="line-clamp-2 block text-xs text-stone-700">
-                    <span className="sr-only">Swap or remove </span>
-                    {pieceName(p)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-sm text-stone-600">{all.length ? "Tap a piece to swap or remove it." : "Add a piece to start your outfit."}</p>
-
-          {picker && !locked && (
-            <Card variant="inset" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-stone-700">{chooseLabel(picker.kind)}</h2>
-                <div className="flex gap-1">
-                  {picker.now && (
-                    <Button type="button" variant="quiet" size="sm" onClick={() => remove(byId.get(picker.now!)!)}>
-                      Remove
-                    </Button>
-                  )}
-                  <Button type="button" variant="secondary" size="sm" onClick={closePicker}>
-                    Done
-                  </Button>
-                </div>
-              </div>
-              <Choices key={comboKey(picker.rest) + picker.kind} ask={askFor(picker.rest, picker.kind)} byId={byId} label={chooseLabel(picker.kind)} selected={picker.now} onPick={pick} />
-            </Card>
-          )}
-
-          {!locked && addable.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-stone-700">Add</span>
-              <ChipGroup label="Add a piece">
-                {addable.map((k) => (
-                  <ChipButton key={k.kind} selected={picker?.kind === k.kind && !picker.now} onClick={() => setPicker({ rest: itemIds, kind: k.kind, now: null })}>
-                    {k.label}
-                  </ChipButton>
-                ))}
-              </ChipGroup>
-            </div>
-          )}
+          <PieceEditor
+            items={all}
+            itemIds={itemIds}
+            closet={closet}
+            byId={byId}
+            ask={{ occasion: o.occasion, weather: o.weather }}
+            picker={picker}
+            onPicker={setPicker}
+            groupRef={editorRef}
+            onClose={closePicker}
+            onEdit={edit}
+            onStatus={setStatus}
+            locked={locked}
+          />
 
           <div aria-live="polite">
             {shownCheck === "checking" ? (

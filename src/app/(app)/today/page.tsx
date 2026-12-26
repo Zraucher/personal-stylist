@@ -12,6 +12,7 @@ import { setupSteps } from "@/lib/profile/setup";
 import { pushConfigured } from "@/lib/push/send";
 import { ensureDailyOutfit } from "@/lib/today/daily-server";
 import { tryOnState } from "@/lib/tryon/load";
+import { conditionsFor } from "@/lib/plan/server";
 
 type PlannedItem = { id: string; name: string; url: string | null; hex: string | null; category: string | null; subcategory: string | null; colors: Array<{ name: string; hex?: string }> };
 
@@ -84,10 +85,12 @@ export default async function TodayPage() {
   ]);
   const daysPlanned = (plans ?? []).filter((p) => p.outfit_id).length;
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+  const day = daily?.weather ? conditionsFor(daily.weather) : null;
+  const ask = { occasion: daily?.occasion ?? null, weather: day ? { feelsMin: day.feelsMin, feelsMax: day.feelsMax, season: day.season, label: "today" } : null };
   // A piece deleted since this morning leaves the pick short: show the empty state rather than half an outfit.
   const dailyView =
     daily && dailyItems.length === daily.itemIds.length
-      ? { name: daily.name, reason: daily.reason, items: dailyItems, me, planned: !!planned && sameSet(planned.items.map((i) => i.id), daily.itemIds) }
+      ? { name: daily.name, reason: daily.reason, items: dailyItems, me, ask, planned: !!planned && sameSet(planned.items.map((i) => i.id), daily.itemIds) }
       : null;
   const byDate = new Map((plans ?? []).map((p) => [p.date as string, p]));
   const week = Array.from({ length: 7 }, (_, i) => {

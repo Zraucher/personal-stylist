@@ -78,6 +78,7 @@ const SaveIcon = () => (
 export type OnMe = { url: string | null; needsPhoto: boolean };
 type Made = { url?: string; error?: string; needsPhoto?: boolean };
 
+const pictureKey = (items: StripItem[]) => items.map((i) => i.id).join();
 const making = new Map<string, Promise<Made>>();
 /**
  * Make the picture on our server; one already made comes straight back, free. Leaving the page and returning joins the same call.
@@ -85,7 +86,7 @@ const making = new Map<string, Promise<Made>>();
  */
 function makeOnMe(items: StripItem[]): Promise<Made> {
   const ids = items.map((i) => i.id);
-  const key = ids.join();
+  const key = pictureKey(items);
   const running = making.get(key);
   if (running) return running;
   const call = (async (): Promise<Made> => {
@@ -112,34 +113,23 @@ const AddPhoto = () => (
 /**
  * The whole look as one picture: a flat lay on a board, or a ghost model (pieces stacked as if worn).
  * shortcut: store photos on white blend into the canvas; a person's own photos keep their background. Cut-outs need a background-removal step.
- * With `me` it opens on the person wearing it, and makes that picture if there isn't one yet.
+ * With `me` it opens on the person wearing it, or on the ghost model with a "See it on me" button until that picture is made.
  */
 export function OutfitMockup({ items, className, initialMode = "flatlay", me }: { items: StripItem[]; className?: string; initialMode?: MockupMode; me?: OnMe | null }) {
   const [view, setView] = useState<MockupMode | "me">(me ? "me" : initialMode);
   const mode = view === "me" ? "ghost" : view;
-  const make = !!me && !me.url && !me.needsPhoto;
-  const [worn, setWorn] = useState<Made & { busy: boolean }>({ busy: make, url: me?.url ?? undefined });
+  const key = pictureKey(items);
+  const [worn, setWorn] = useState<Made & { busy: boolean }>({ busy: !!me && !me.url && making.has(key), url: me?.url ?? undefined });
   const pictured = view === "me" ? worn.url : undefined;
-  const failedKey = `on-me-failed:${items.map((i) => i.id).join()}`;
-  const show = (r: Made) => {
-    // A failed picture can still cost money, so the next visit waits for a tap instead of trying by itself.
-    try {
-      if (r.error) sessionStorage.setItem(failedKey, "1");
-    } catch {}
-    setWorn({ busy: false, ...r });
-  };
-  const started = useRef(false);
+  // Back on the page while the picture is still being made: wait for it instead of offering to pay for another.
   useEffect(() => {
-    if (!make || started.current) return;
-    started.current = true;
-    let failed = false;
-    try {
-      failed = sessionStorage.getItem(failedKey) === "1";
-    } catch {}
-    (failed ? Promise.resolve<Made>({ error: "We couldn't make today's picture earlier." }) : makeOnMe(items)).then(show);
-    // Once, when the card opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!me || me.url) return;
+    let live = true;
+    making.get(key)?.then((r) => live && setWorn({ busy: false, ...r }));
+    return () => {
+      live = false;
+    };
+  }, [key, me]);
   const boxes = layout(items, mode);
   const left = boxes.filter((b) => !b).length;
   const [busy, setBusy] = useState(false);
@@ -227,7 +217,7 @@ export function OutfitMockup({ items, className, initialMode = "flatlay", me }: 
       {view === "me" && (
         <div aria-live="polite" className="text-center text-sm text-stone-600">
           {worn.busy ? (
-            <p>Dressing you in today&apos;s outfit… (up to a minute)</p>
+            <p>Dressing you in this outfit… (up to a minute)</p>
           ) : worn.url ? (
             <p className="text-xs">Made with AI, so fit and color can differ a little.</p>
           ) : me?.needsPhoto || worn.needsPhoto ? (
@@ -236,14 +226,14 @@ export function OutfitMockup({ items, className, initialMode = "flatlay", me }: 
             </p>
           ) : (
             <div className="space-y-2">
-              <p role="alert">{worn.error}</p>
+              {worn.error ? <p role="alert">{worn.error}</p> : <p>Happy with the pieces? See the outfit on you.</p>}
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
                 onClick={() => {
                   setWorn({ busy: true });
-                  makeOnMe(items).then(show);
+                  makeOnMe(items).then((r) => setWorn({ busy: false, ...r }));
                 }}
               >
                 See it on me

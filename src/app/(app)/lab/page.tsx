@@ -4,7 +4,6 @@ import { loadCloset } from "@/lib/today/recommend";
 import { buildCandidates, OCCASIONS, type ClosetPiece, type Occasion } from "@/lib/today/candidates";
 import { localDate } from "@/lib/today/weather";
 import { SCENARIOS } from "@/lib/gaps/unlock";
-import { signedImageUrls } from "@/lib/closet/images";
 import { loadRatings } from "@/lib/taste/load";
 import { buildTaste } from "@/lib/taste/profile";
 import { comboKey, pickStack } from "@/lib/taste/lab";
@@ -12,7 +11,7 @@ import { checkOutfit } from "@/lib/outfit/composition";
 import { ButtonLink, EmptyState, Notice, PageHeader } from "@/components/ui";
 import ClosetSubnav from "../ClosetSubnav";
 import LabClient, { type LabOutfit } from "./LabClient";
-import type { LabPiece } from "./piece";
+import { editorPieces } from "./closet";
 
 const STACK = 10;
 type Draft = { items: ClosetPiece[]; occasion: Occasion | null; source: "lab" | "daily"; weather: LabOutfit["weather"]; context: string };
@@ -77,9 +76,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
     });
   }
 
-  const path = (p: ClosetPiece) => (p as ClosetPiece & { imagePath?: string | null }).imagePath ?? null;
-  const urls = drafts.length ? await signedImageUrls(supabase, closet.map(path)) : {};
-  const pieces: LabPiece[] = closet.map((p) => ({ id: p.id, name: p.name, category: p.category, subcategory: p.subcategory, colors: p.colors, url: urls[path(p) ?? ""] ?? null }));
+  const pieces = drafts.length ? await editorPieces(supabase, closet) : [];
   const outfits: LabOutfit[] = drafts.map((d) => ({
     itemIds: d.items.map((p) => p.id),
     occasion: d.occasion,

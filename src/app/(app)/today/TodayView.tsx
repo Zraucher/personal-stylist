@@ -5,7 +5,7 @@ import type { AttentionItem } from "@/lib/today/attention";
 import TodayClient from "./TodayClient";
 import PlannedToday from "./PlannedToday";
 import { ClosetTile, Tile } from "./Tools";
-import DailyHero, { DailyHeroEmpty } from "./DailyHero";
+import DailyHero, { DailyHeroEmpty, type DayAsk } from "./DailyHero";
 import { WeekStrip, type NextTrip, type WeekDay } from "./Week";
 import { type OnMe, type StripItem, ButtonLink, Eyebrow, EmptyState, ListCard, ListRow, PageHeader, SectionTitle, Thumb, WeatherLine } from "@/components/ui";
 
@@ -44,7 +44,7 @@ export default function TodayView(p: {
   watching: number;
   season: string | null;
   gaps: ReactNode;
-  daily: { name: string; reason: string; items: StripItem[]; me: OnMe | null; planned: boolean } | null;
+  daily: { name: string; reason: string; items: StripItem[]; me: OnMe | null; ask: DayAsk; planned: boolean } | null;
   week: WeekDay[];
   trip: NextTrip | null;
 }) {
@@ -63,6 +63,7 @@ export default function TodayView(p: {
           reason={p.daily.reason}
           items={p.daily.items}
           me={p.daily.me}
+          ask={p.daily.ask}
           planned={p.daily.planned}
           locked={!!p.planned?.worn}
           active={p.daily.planned ? !!p.planned?.active : !p.planned && !p.fresh?.chosenOutfitId}
