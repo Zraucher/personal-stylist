@@ -56,7 +56,7 @@ Made pictures carry a small "Made by Valette" label on Profile, so nobody mistak
 2. Claude reads all the photos in one call and returns, for each: framing (full, waist up, face), facing direction,
    problems, and whether the person could be under 18. Any sign of a minor stops the set.
 3. Code, not Claude, picks up to 6 references: best full body, best face, then side, back and the sharpest others.
-4. Two front pictures are sent to the image model.
+4. Two front pictures are made: Seedream first, then GPT corrects the head.
 5. After the pick, 7 requests go out, each with the approved front first and then the references.
    The approved front is what keeps clothes, light and body the same across the set.
 6. Claude checks each result: right angle, whole body in frame, one person, right clothes, no extra or missing limbs,
@@ -136,30 +136,31 @@ No new packages.
 
 ## Image model
 
-Start with **Nano Banana 3 Edit** on fal and confirm it in phase 0. It is fal's current first pick for editing from
-reference photos, takes our 2:3 shape, and is the newer version of the model behind our fal try-on.
-fal itself says likeness can't be promised for any model, so we test before building.
+**Chosen in phase 0: Seedream 5.5 Edit for the body and angles, GPT Image 2.6 Sunburst Edit for the face on the front.**
+See the phase 0 results for the recipe. The table shows what was compared. fal says likeness can't be promised for any
+model, so the front approval step stays.
 
 | Model on fal | Price per picture | Why test it |
 |-|-|-|
-| Nano Banana 3 Edit | About $0.063 at 1K, $0.082 at 2K, with 6 references | First pick |
+| Nano Banana 3 Edit | About $0.055 measured at 1K with 5 references | fal's first pick; not chosen, side views were off |
 | GPT Image 2.6 Sunburst Edit | At least $0.042; reference photos add an amount fal couldn't estimate | Described as the tightest control over what changes; slower |
 | Seedream 5.5 Edit | $0.0645 at 2K | Takes up to 10 references |
 
 Not chosen: training a small private model for each person. It costs more, takes longer, and leaves us holding a model of
 someone's face.
 
-### Cost per person (Nano Banana 3, 1K)
+### Cost per person (Seedream and GPT mix)
 
 | Item | Count | Cost |
 |-|-|-|
-| Front options | 2 | $0.13 |
-| Other angles | 7 | $0.44 |
-| Redos (assumed) | 2 | $0.13 |
+| Front options: Seedream body, then GPT face | 2 of each | $0.38 |
+| Other angles, Seedream | 7 | $0.49 |
+| Redos (assumed) | 2 | $0.14 |
 | Claude checks (rough guess, to be measured) | about 12 calls | $0.10 to $0.20 |
-| **Total** | | **about $0.80 to $0.90** |
+| **Total** | | **about $1.10 to $1.20** |
 
-At 2K the pictures add about $0.22. Each try-on afterwards still costs about 8 cents.
+Uses $0.07 for Seedream (list price $0.0645) and $0.12 for GPT (a cautious guess, since fal couldn't price the reference
+photos). Check both against the fal bill. Each try-on afterwards still costs about 8 cents.
 
 **Limits:** 2 sets per person per 30 days, 10 redos per set, and the existing $20 daily cap. A set that fails on our side
 doesn't count.
@@ -211,7 +212,12 @@ Two full sets per model, 5 reference photos, second set with tighter instruction
 | GPT Image 2.6 Sunburst | 8 / 8 | Strong likeness, but adds muscle and reddens skin even when told not to. About 30 to 40 s each |
 | Nano Banana 3 Edit | 6 / 7 | Good face, fastest (about 15 to 30 s), but side views stay partly turned to the camera |
 
-- Leading choice: Seedream, unless Zack finds the GPT faces clearly more like them.
+- **Zack's verdict: GPT has the best face, Seedream the best body.** So we tested a mix, and it works:
+  1. Seedream makes the front, which sets the body.
+  2. GPT Image corrects only the head, using 3 real face photos. Body, clothes and background stayed the same by eye.
+  3. Seedream makes the other 7 angles from that corrected front.
+  All 8 angles were right on the first try. Correcting the head on every angle with GPT as well looked about the same
+  and adds about $0.70, so it is kept only for a "Redo" where the face is wrong.
 - Instructions that helped: name the newest photo for hair, "strict 90 degrees, far arm hidden", "no watch, jewelry or belt",
   "do not add muscle".
 - Try-on worked on the Seedream and GPT fronts with a real four-piece outfit.
