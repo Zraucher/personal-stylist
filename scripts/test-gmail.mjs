@@ -21,9 +21,16 @@ test("order text keeps bought items, drops personal details and recommendations"
 
 test("an advert above its own add to cart button is dropped", () => {
   const a = (slug, label) => `<a href="${tracker(`https://shop.example.com/products/${slug}`)}">${label}</a>`;
-  const { text } = orderText(`<p>Order 5001</p><p>${a("box-tee", "")}</p><p>Box Tee | Black XL $33.00</p><p>${a("curve-tee", "")}</p><p>Curve Tee | Black $38.00 ${a("curve-tee", "Add to cart")}</p>`);
+  const { text } = orderText(`<p>Order 5001</p><p>${a("box-tee", "")}</p><p>Box Tee | Black XL $33.00</p><p>${a("curve-tee", "")}</p><p>Curve Tee | Black $38.00 ${a("curve-tee", "<!--[if mso]><i hidden>&emsp;</i><![endif]--> <span> Add to cart </span>")}</p>`);
   assert.match(text, /Box Tee \| Black XL \$33\.00/);
   assert.doesNotMatch(text, /Curve/);
+});
+
+test("order numbers stay, phone numbers go", () => {
+  assert.match(orderText("Thanks for Your Acme Order 279-7025-8814").text, /279-7025-8814/);
+  assert.doesNotMatch(orderText("Thanks Jamie for order 279-7025-8814").text, /Jamie/);
+  assert.match(orderText("<p>Order Number:</p><p>279-7025-8814</p>").text, /279-7025-8814/);
+  assert.doesNotMatch(orderText("Call us: 555-000-1111").text, /\d/);
 });
 
 test("address before the items is dropped, items stay", () => {
@@ -60,6 +67,18 @@ test("closet match needs brand, colour and style", () => {
   assert.ok(alreadyOwned(f("Stick Performance Hoodie", null, "Midnight Black"), hoodie));
   assert.ok(!alreadyOwned(f("Performance Hoodie", null, "Midnight Black"), hoodie));
   assert.ok(!alreadyOwned(f("Stick Performance Hoodie", null, "White"), hoodie));
+  // The store counts when the email names a team or product line as the brand, and shop addresses spell out short brands.
+  const more = [
+    { name: "Racer Tech Snapback", brand: "Low Shop Co.", colors: [{ name: "white/blue" }], source_page_url: null },
+    { name: "Mock Neck Tee", brand: "TS36", colors: [{ name: "white" }], source_page_url: "https://tsthirtysix.com" },
+    { name: "Black Outs Jeans", brand: "Acme", colors: [{ name: "black" }], source_page_url: null },
+    { name: "Crossover Hoodie", brand: "Acme", colors: [{ name: "moss" }], source_page_url: null },
+  ];
+  assert.ok(alreadyOwned(f("Lightweight Tech Snapback", "Racer", "White / Blue"), more, "Low Shop Co."));
+  assert.ok(!alreadyOwned(f("Lightweight Tech Snapback", "Racer", "White / Blue"), more, "Other Shop"));
+  assert.ok(alreadyOwned(f("Mock Neck T-Shirt", "Ts.Thirty Six", "White"), more));
+  assert.ok(alreadyOwned(f("Black Outs", "Acme", null), more));
+  assert.ok(!alreadyOwned(f("Crossover Hoodie", "Acme", null), more), "an unknown colour may be a new one");
   // The email's product line read as the brand, sold from the store's own shop address.
   assert.ok(alreadyOwned(f("Overshirt", "Hyper", "Cadet Blue", "https://acme-clothing.myshopify.com/products/hyper-overshirt-cadet"), closet));
   assert.ok(!alreadyOwned(f("Overshirt", "Hyper", "Cadet Blue", "https://other-shop.com/products/hyper-overshirt-cadet"), closet));

@@ -10,7 +10,7 @@ import { open } from "./seal";
 const DAY = 86_400_000;
 const FIRST_LOOK_DAYS = 90;
 const QUERY =
-  "subject:(order OR receipt OR purchase) -subject:shipped -subject:delivered -subject:delivery -subject:refund -subject:return -subject:cancelled -subject:canceled -in:spam -in:trash";
+  "subject:(order OR receipt OR purchase) -subject:shipped -subject:delivered -subject:delivery -subject:refund -subject:return -subject:cancelled -subject:canceled -in:spam -in:trash -in:sent";
 
 const Order = z.object({
   order_number: z.string().nullable(),
@@ -86,7 +86,7 @@ export async function scanGmail(userId: string, until: number): Promise<number> 
     const rows = new Map<string, Record<string, unknown>>();
     for (const o of batch) {
       for (const f of o.items) {
-        if (isAddOn(f.name) || alreadyOwned(f, closet as Owned[])) continue;
+        if (isAddOn(f.name) || alreadyOwned(f, closet as Owned[], o.store)) continue;
         const key = dedupeKey(o.order, f, o.day);
         rows.set(key, { user_id: userId, dedupe_key: key, ordered_on: o.day, ...f });
       }
@@ -105,11 +105,11 @@ export async function scanGmail(userId: string, until: number): Promise<number> 
   return added;
 }
 
-async function readOrder(userId: string, access: string, id: string): Promise<{ at: number; order: string | null; day: string; items: Found[] }> {
+async function readOrder(userId: string, access: string, id: string): Promise<{ at: number; store: string; order: string | null; day: string; items: Found[] }> {
   const m = await gmailGet<Message>(access, `messages/${encodeURIComponent(id)}?format=full`);
   const at = Number(m.internalDate);
   const day = new Date(at).toISOString().slice(0, 10);
-  const nothing = { at, order: null, day, items: [] };
+  const nothing = { at, store: "", order: null, day, items: [] };
   const header = (name: string) => m.payload?.headers?.find((h) => h.name.toLowerCase() === name)?.value ?? "";
   const subject = header("subject");
   const { text, links } = orderText(bodyOf(m.payload));
@@ -119,6 +119,7 @@ async function readOrder(userId: string, access: string, id: string): Promise<{ 
     const out = await asUser(userId, () => structured({ schema: Order, system: SYSTEM, text: `Store: ${store}\nSubject: ${orderText(subject).text}\n\n${text}`, model: MODELS.bulk }));
     return {
       at,
+      store,
       order: out.order_number,
       day,
       items: out.items.slice(0, 30).map((x) => ({
