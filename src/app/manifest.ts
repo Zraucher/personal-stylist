@@ -12,10 +12,11 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#2f7d5b",
     orientation: "portrait",
     categories: ["lifestyle", "shopping"],
+    // The mark sits inside the safe zone, so Android can crop the same file to a circle.
     icons: [
-      { src: "/pwa-icon/192", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/pwa-icon/512", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/pwa-icon/maskable", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/app-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     // Android: "Share" from a store page lands on /save with the link.
     share_target: { action: "/save", method: "GET", params: { title: "title", text: "text", url: "url" } },

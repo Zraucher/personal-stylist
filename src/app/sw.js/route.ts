@@ -100,8 +100,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",
-      icon: "/pwa-icon/192",
-      badge: "/pwa-icon/192",
+      icon: "/app-icon-192.png",
+      badge: "/app-icon-192.png",
       tag: data.tag || undefined,
       image: typeof data.image === "string" && data.image.startsWith("https://") ? data.image : undefined,
       data: { url: data.url || "/today" },
