@@ -2,14 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, ButtonLink, Card, CheckTick, Chip, EmptyState, Eyebrow, OutfitMockup, type StripItem } from "@/components/ui";
+import { Button, ButtonLink, Card, CheckTick, Chip, EmptyState, Eyebrow, OutfitMockup, type OnMe, type StripItem } from "@/components/ui";
 import { wearDailyOutfit } from "./actions";
 
 /**
  * Outfit of the day: the one look we pick each morning from the person's own closet.
  * `planned`: it's already today's plan. `locked`: today's plan is worn, so it can't be replaced.
  */
-export default function DailyHero({ today, name, reason, items, planned, locked, active }: { today: string; name: string; reason: string; items: StripItem[]; planned: boolean; locked: boolean; active: boolean }) {
+export default function DailyHero({ today, name, reason, items, me, planned, locked, active }: { today: string; name: string; reason: string; items: StripItem[]; me: OnMe | null; planned: boolean; locked: boolean; active: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [done, setDone] = useState(planned);
@@ -43,8 +43,8 @@ export default function DailyHero({ today, name, reason, items, planned, locked,
         </h2>
         <p className="text-sm text-stone-600">{reason}</p>
       </div>
-      {/* Opens on the invisible mannequin: pieces stacked as if worn. */}
-      <OutfitMockup items={items} initialMode="ghost" />
+      {/* Opens on the person wearing it; the ghost model stands in until that picture is ready. */}
+      <OutfitMockup key={items.map((i) => i.id).join()} items={items} me={me} initialMode="ghost" />
       <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-2">
         {wore ? (
           <Chip tone="works">

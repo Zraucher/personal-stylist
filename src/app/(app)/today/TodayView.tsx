@@ -7,7 +7,7 @@ import PlannedToday from "./PlannedToday";
 import { ClosetTile, Tile } from "./Tools";
 import DailyHero, { DailyHeroEmpty } from "./DailyHero";
 import { WeekStrip, type NextTrip, type WeekDay } from "./Week";
-import { type StripItem, ButtonLink, Eyebrow, EmptyState, ListCard, ListRow, PageHeader, SectionTitle, Thumb, WeatherLine } from "@/components/ui";
+import { type OnMe, type StripItem, ButtonLink, Eyebrow, EmptyState, ListCard, ListRow, PageHeader, SectionTitle, Thumb, WeatherLine } from "@/components/ui";
 
 type PlannedItem = { id: string; name: string; url: string | null; hex: string | null; category: string | null; subcategory: string | null; colors: Array<{ name: string; hex?: string }> };
 type Photo = { id: string; name: string | null; src: string | null; category: string | null; subcategory: string | null };
@@ -44,7 +44,7 @@ export default function TodayView(p: {
   watching: number;
   season: string | null;
   gaps: ReactNode;
-  daily: { name: string; reason: string; items: StripItem[]; planned: boolean } | null;
+  daily: { name: string; reason: string; items: StripItem[]; me: OnMe | null; planned: boolean } | null;
   week: WeekDay[];
   trip: NextTrip | null;
 }) {
@@ -62,6 +62,7 @@ export default function TodayView(p: {
           name={p.daily.name}
           reason={p.daily.reason}
           items={p.daily.items}
+          me={p.daily.me}
           planned={p.daily.planned}
           locked={!!p.planned?.worn}
           active={p.daily.planned ? !!p.planned?.active : !p.planned && !p.fresh?.chosenOutfitId}

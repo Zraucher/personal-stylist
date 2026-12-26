@@ -9,10 +9,21 @@ test("the whole outfit goes in one call: shoes, bag and accessories too", () => 
   assert.deepEqual(s.map((x) => x.slot), ["shoes", "outer", "top", "bottom", "bag", "extra", "extra"]);
 });
 
-test("a dress replaces top and bottom; one per slot; pieces without photos are left out", () => {
-  assert.deepEqual(tryOnSteps([p("tee", "top"), p("dress", "dress"), p("jeans", "bottom"), p("coat", "outerwear", null)]), [{ path: "dress.jpg", slot: "dress" }]);
+test("a dress replaces top and bottom; one per slot; an outfit with no photos at all has nothing to try on", () => {
+  assert.deepEqual(tryOnSteps([p("tee", "top"), p("dress", "dress"), p("jeans", "bottom")]), [{ path: "dress.jpg", slot: "dress" }]);
   assert.deepEqual(tryOnSteps([p("t1", "top"), p("t2", "top")]).map((x) => x.path), ["t1.jpg"]);
   assert.deepEqual(tryOnSteps([p("coat", "outerwear", null)]), []);
+});
+
+test("a piece without a photo is described, and never takes an image number", () => {
+  const s = tryOnSteps([{ ...p("c", "bottom", null, "chinos"), name: "Chinos", colors: [{ name: "navy" }] }, p("tee", "top"), p("shoe", "shoes")]);
+  assert.deepEqual(s.map((x) => x.slot), ["top", "shoes", "bottom"]);
+  assert.equal(s[2].text, "navy Chinos");
+  const prompt = tryOnPrompt(s);
+  assert.match(prompt, /Image 2: the top\. Image 3: the shoes\. No image for the bottoms: use plain "navy Chinos"\./);
+  assert.equal(tryOnSteps([{ ...p("c", "bottom", null), name: "Navy chinos", colors: [{ name: "navy" }] }, p("tee", "top")])[1].text, "Navy chinos");
+  assert.deepEqual(tryOnSteps([p("t1", "top", null), p("t2", "top")]).map((x) => x.path), ["t2.jpg"]);
+  assert.notEqual(tryOnPath("u", "b", s), tryOnPath("u", "b", s.map((x) => (x.text ? { ...x, text: "grey Chinos" } : x))));
 });
 
 test("a hoodie or overshirt goes over the top, under a jacket, and is the top when worn alone", () => {

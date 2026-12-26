@@ -11,6 +11,7 @@ import { isoDaysAgo } from "@/lib/time";
 import { setupSteps } from "@/lib/profile/setup";
 import { pushConfigured } from "@/lib/push/send";
 import { ensureDailyOutfit } from "@/lib/today/daily-server";
+import { tryOnState } from "@/lib/tryon/load";
 
 type PlannedItem = { id: string; name: string; url: string | null; hex: string | null; category: string | null; subcategory: string | null; colors: Array<{ name: string; hex?: string }> };
 
@@ -77,13 +78,16 @@ export default async function TodayPage() {
   ]);
   const fresh = initial && initial.weather?.date === today ? initial : null;
   const plan = (plans ?? []).find((p) => p.date === today);
-  const [planned, dailyItems] = await Promise.all([plan?.outfit_id ? loadPlanned(supabase, plan.outfit_id as string) : null, daily ? loadItems(supabase, daily.itemIds) : []]);
+  const [planned, dailyItems, me] = await Promise.all([plan?.outfit_id ? loadPlanned(supabase, plan.outfit_id as string) : null, daily ? loadItems(supabase, daily.itemIds) : [],
+    // Without it the card opens on the ghost model.
+    daily ? tryOnState(supabase, uid, daily.itemIds).catch(() => null) : null,
+  ]);
   const daysPlanned = (plans ?? []).filter((p) => p.outfit_id).length;
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
   // A piece deleted since this morning leaves the pick short: show the empty state rather than half an outfit.
   const dailyView =
     daily && dailyItems.length === daily.itemIds.length
-      ? { name: daily.name, reason: daily.reason, items: dailyItems, planned: !!planned && sameSet(planned.items.map((i) => i.id), daily.itemIds) }
+      ? { name: daily.name, reason: daily.reason, items: dailyItems, me, planned: !!planned && sameSet(planned.items.map((i) => i.id), daily.itemIds) }
       : null;
   const byDate = new Map((plans ?? []).map((p) => [p.date as string, p]));
   const week = Array.from({ length: 7 }, (_, i) => {
