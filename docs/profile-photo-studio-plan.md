@@ -98,8 +98,8 @@ is about 25 seconds (90% finish within 44), so 7 pictures could take 1.5 to 2.5 
 - One function, `collectSet(setId)`, fetches finished pictures, saves them and starts the checks.
 - It runs from `after()` for up to 4 minutes, and again each time the page asks for progress. Each picture is claimed
   with a conditional update, so two runs never save or charge it twice.
-- With storage turned off, fal keeps a result for 1 hour (6 minutes if the reply is over 10 KB). Anything not
-  collected by then is marked failed and offered as a "Redo" that doesn't count toward the person's limit.
+- Pictures come back inside the reply (`sync_mode`), because phase 0 showed our key can't download a blocked file.
+  Such a reply is over 10 KB, so with storage turned off fal keeps it for only 6 minutes. Anything not collected by then is marked failed and offered as a "Redo" that doesn't count toward the person's limit.
 - No webhook in the first version. If pictures get lost in practice, add fal's signed webhook.
 
 ### Database: one migration (0030 unless taken by then)
@@ -200,6 +200,24 @@ Then run "See it on me" on the new front and compare it with a real photo.
 **Go on only if** one model gets at least 6 of 8 angles right on the first try and the person says at least 7 of 8 look
 like them after one redo. Otherwise we stop, or shrink to front, side and back.
 **Spend limit: $10.**
+
+#### Phase 0 results so far (2026-12-26, Zack's photos only)
+Two full sets per model, 5 reference photos, second set with tighter instructions. Judged by eye by Claude;
+**the person's own likeness score is still needed.**
+
+| Model | Correct angles, set 1 / set 2 | Notes |
+|-|-|-|
+| Seedream 5.5 Edit | 8 / 8 | Build looks closest. Ignored the recent haircut until told to use it. About 25 to 40 s each |
+| GPT Image 2.6 Sunburst | 8 / 8 | Strong likeness, but adds muscle and reddens skin even when told not to. About 30 to 40 s each |
+| Nano Banana 3 Edit | 6 / 7 | Good face, fastest (about 15 to 30 s), but side views stay partly turned to the camera |
+
+- Leading choice: Seedream, unless Zack finds the GPT faces clearly more like them.
+- Instructions that helped: name the newest photo for hair, "strict 90 degrees, far arm hidden", "no watch, jewelry or belt",
+  "do not add muscle".
+- Try-on worked on the Seedream and GPT fronts with a real four-piece outfit.
+- Privacy: a file with public access blocked could not be downloaded even with our key, so pictures must come back in the reply.
+- Not tested yet: a second person, 4 against 6 references, 2K, the pose guide, Claude's result check (no Claude key on this
+  computer), and how long the model owners keep data.
 
 ### Phase 1: Foundations
 Migration, angles and prompts, reference picking, fal queue client, limits, tests. Nothing visible.
