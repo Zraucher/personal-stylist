@@ -11,6 +11,7 @@ registerHooks({
   resolve(spec, ctx, next) {
     if (spec === "server-only") return stub("");
     if (spec === "@/lib/supabase/admin") return stub("export const createAdminClient = () => globalThis.fakeDb;");
+    if (spec === "@/lib/ai/claude") return stub("export const MODELS = {}; export const blobToImage = async (b) => b; export const structured = (o) => globalThis.claude(o);");
     if (spec === "@/lib/supabase/server") return stub("export const createClient = () => { throw new Error('no session here'); };");
     const base = spec.startsWith("@/") ? SRC : spec.startsWith("./") && ctx.parentURL?.includes("/src/") ? ctx.parentURL : null;
     const url = base && new URL((spec.startsWith("@/") ? spec.slice(2) : spec) + ".ts", base);
@@ -20,6 +21,8 @@ registerHooks({
 const { ANGLE_SLOTS, pickRefs, studioPrompt, TURNED } = await import("../src/lib/studio/angles.ts");
 const { look, submit } = await import("../src/lib/studio/fal-queue.ts");
 const { ALL_SLOT_IDS } = await import("../src/lib/profile/photo-slots.ts");
+const { guesses, needs, toChecked } = await import("../src/lib/studio/readings.ts");
+const { checkPhotos, currentSet, discard, dropped, markNewest, removePhoto } = await import("../src/lib/studio/photos.ts");
 const { collect, openSet, pickFront, redo, REDOS_PER_SET, startFronts } = await import("../src/lib/studio/run.ts");
 
 const ME = "user-1";
@@ -55,7 +58,13 @@ test("references: best body first, newest face second, problems left out, 5 at m
 
 // --- fal and the database, faked -------------------------------------------------
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
-let orders, jobs, tables, files;
+let orders, jobs, tables, files, stored;
+// The storage folder: path -> the time it was last written.
+const drops = {
+  list: async (dir) => ({ error: null, data: Object.entries(stored).filter(([p]) => p.startsWith(dir + "/") && !p.slice(dir.length + 1).includes("/")).map(([p, updated_at]) => ({ id: p, name: p.slice(dir.length + 1), updated_at })) }),
+  download: async (p) => ({ data: p in stored ? p : null }),
+  remove: async (ps) => (ps.forEach((p) => delete stored[p]), { error: null }),
+};
 const reply = (status, body) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
 globalThis.fetch = async (url, init) => {
   if (init?.method === "POST") {
@@ -104,11 +113,11 @@ function query(name) {
 const db = (globalThis.fakeDb = {
   from: query,
   rpc: async (_, { amount }) => (tables.spend.push(amount), { error: null }),
-  storage: { from: () => ({ createSignedUrl: async (p) => ({ data: { signedUrl: `signed:${p}` } }), upload: async (p) => (files.push(p), { error: null }) }) },
+  storage: { from: () => ({ createSignedUrl: async (p) => ({ data: { signedUrl: `signed:${p}` } }), upload: async (p) => (files.push(p), { error: null }), ...drops }) },
 });
 beforeEach(() => {
   process.env.FAL_KEY = "k";
-  [orders, jobs, tables, files] = [[], {}, { spend: [] }, []];
+  [orders, jobs, tables, files, stored] = [[], {}, { spend: [] }, [], {}];
 });
 const total = () => Math.round(tables.spend.reduce((a, b) => a + b, 0) * 100) / 100;
 const age = (row, minutes) => (row.since = new Date(Date.now() - minutes * 60_000).toISOString());
@@ -240,4 +249,77 @@ test("a server that stopped partway doesn't leave a set stuck", async () => {
   assert.equal((await collect(db, ME, lost)).status, "angles");
   age(row, 3);
   assert.equal((await collect(db, ME, lost)).status, "review");
+});
+
+// --- the photo check -------------------------------------------------------------
+const seen = (photo, more = {}) => ({ photo, people: "one", child_or_teen: false, framing: "face", facing: "front", clear: 4, issue: "none", ...more });
+async function dropIn(...names) {
+  const id = await openSet(db, ME, 1);
+  const at = (n) => `${ME}/studio/${id}/in/${n}`;
+  for (const n of names) stored[at(n)] = "t1";
+  return { id, at };
+}
+
+test("each problem gets its own plain message", () => {
+  const say = (more) => toChecked(seen(1, more), "p", "t").problem;
+  assert.equal(say({}), null);
+  assert.match(say({ people: "several", issue: "blurry" }), /Someone else/);
+  assert.match(say({ people: "none" }), /can't see a person/);
+  assert.match(say({ issue: "blurry" }), /blurry/);
+  assert.match(say({ issue: "face_covered" }), /sunglasses/);
+});
+
+test("what's still needed: a full body, a face, four good photos, and which face is current", () => {
+  assert.equal(needs([]).length, 2);
+  const body = read("b", "full", "front"), face = read("f", "face", "front");
+  assert.match(needs([body, face])[0], /2 more/);
+  assert.match(needs([body, face, read("s", "full", "side"), { ...face, problem: "blurry" }])[0], /One more/);
+  assert.deepEqual(needs([body, face, read("s", "full", "side"), read("k", "full", "back")]), []);
+  const two = [body, face, read("f2", "waist_up", "front"), read("s", "full", "side")];
+  assert.match(needs(two)[0], /Looks like me now/);
+  assert.deepEqual(needs(two.map((r) => ({ ...r, newest: r.path === "f2" }))), []);
+  assert.deepEqual(guesses(two), ["back"]);
+});
+
+test("only new or changed photos are checked, and removing one keeps the rest", async () => {
+  const { id, at } = await dropIn("a.jpg", "b.jpg");
+  const asked = [];
+  globalThis.claude = async (o) => (asked.push(o.images), { photos: o.images.map((_, i) => seen(i + 1)) });
+  assert.equal(await checkPhotos(db, ME, id), "ok");
+  assert.equal(await checkPhotos(db, ME, id), "ok");
+  assert.equal(await markNewest(db, ME, id, at("b.jpg")), true);
+  stored[at("a.jpg")] = "t2";
+  stored[at("c.jpg")] = "t1";
+  assert.equal(await checkPhotos(db, ME, id), "ok");
+  assert.deepEqual(asked, [[at("a.jpg"), at("b.jpg")], [at("a.jpg"), at("c.jpg")]]);
+  assert.equal(await removePhoto(db, ME, id, at("a.jpg")), true);
+  assert.equal(await removePhoto(db, ME, id, "user-2/studio/x/in/a.jpg"), false);
+  assert.deepEqual((await dropped(db, ME, id)).map((p) => [p.path, p.reading.newest]), [[at("b.jpg"), true], [at("c.jpg"), false]]);
+});
+
+test("a photo Claude skipped stays unchecked", async () => {
+  const { id } = await dropIn("a.jpg", "b.jpg");
+  globalThis.claude = async () => ({ photos: [seen(2)] });
+  assert.equal(await checkPhotos(db, ME, id), "failed");
+  assert.deepEqual((await dropped(db, ME, id)).map((p) => !!p.reading), [false, true]);
+});
+
+test("a photo that looks under 18 closes the set and deletes every photo", async () => {
+  const { id } = await dropIn("a.jpg", "b.jpg");
+  globalThis.claude = async () => ({ photos: [seen(1), seen(2, { child_or_teen: true })] });
+  assert.equal(await checkPhotos(db, ME, id), "minor");
+  assert.deepEqual(stored, {});
+  assert.equal(await currentSet(db, ME), null);
+});
+
+test("deleting a set removes photos and pictures, but not while pictures are being made or for someone else", async () => {
+  const { id } = await dropIn("a.jpg");
+  stored[`${ME}/studio/${id}/000-1-face.png`] = "t";
+  stored[`${ME}/profile/keep.jpg`] = "t";
+  assert.equal(await discard(db, "user-2", id), false);
+  tables.photo_sets[0].status = "angles";
+  assert.equal(await discard(db, ME, id), false);
+  tables.photo_sets[0].status = "review";
+  assert.equal(await discard(db, ME, id), true);
+  assert.deepEqual(Object.keys(stored), [`${ME}/profile/keep.jpg`]);
 });

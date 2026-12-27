@@ -16,6 +16,7 @@ import ProfilePhotos from "./ProfilePhotos";
 import SecurityCard from "./SecurityCard";
 import GmailCard, { type GmailState } from "./GmailCard";
 import { gmailConfigured } from "@/lib/gmail/google";
+import { studioOpen } from "@/lib/studio/photos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import AppCard from "@/components/pwa/AppCard";
 
@@ -143,7 +144,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
       <BrandsCard brands={(brands ?? []) as BrandRow[]} />
 
-      <ProfilePhotos urls={photoUrls} />
+      <ProfilePhotos urls={photoUrls} studio={studioOpen(user!.email)} />
 
       <AccountCard
         data={{

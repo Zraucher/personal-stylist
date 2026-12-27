@@ -8,9 +8,9 @@ import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { PageDropOverlay, usePageDrop } from "@/lib/page-drop";
 import { PHOTO_GROUPS } from "@/lib/profile/photo-slots";
 import { removePhotoSlot, savePhotoSlot } from "./actions";
-import { Card, Chip, ConfirmButton, Notice, SectionTitle } from "@/components/ui";
+import { ButtonLink, Card, Chip, ConfirmButton, Notice, SectionTitle } from "@/components/ui";
 
-type Props = { urls: Record<string, string> };
+type Props = { urls: Record<string, string>; /** Show the way in to making a full set. */ studio: boolean };
 
 /** Faint figure outline for an empty slot. */
 function FigureOutline() {
@@ -22,7 +22,7 @@ function FigureOutline() {
   );
 }
 
-export default function ProfilePhotos({ urls }: Props) {
+export default function ProfilePhotos({ urls, studio }: Props) {
   const router = useRouter();
   const [active, setActive] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -106,7 +106,17 @@ export default function ProfilePhotos({ urls }: Props) {
   return (
     <Card as="section" id="photos" className="scroll-mt-20 space-y-3">
       {dragging && active && <PageDropOverlay label="Drop into the selected frame" />}
-      <SectionTitle>Photos of you</SectionTitle>
+      <SectionTitle
+        action={
+          studio && (
+            <ButtonLink href="/profile/studio" size="sm">
+              Make my photos
+            </ButtonLink>
+          )
+        }
+      >
+        Photos of you
+      </SectionTitle>
       <p className="text-sm leading-relaxed text-stone-600">Private photos for future outfit mock-ups. A plain background and fitted clothes work best.</p>
       <p className="hidden text-xs text-stone-500 [@media(pointer:fine)]:block">Click a frame to choose a photo, drop a file on it, or select it and then paste or drop anywhere.</p>
       {error && <Notice tone="error">{error}</Notice>}

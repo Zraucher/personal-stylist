@@ -1,6 +1,6 @@
 # Profile photo studio: build plan
 
-Written 2026-12-26. Status: phase 0 passed; phase 1 built on `photo-studio-phase1`, not merged. Prices and provider rules were checked on 2026-12-26.
+Written 2026-12-26. Status: phase 0 passed; phase 1 live; phase 2 built on `photo-studio-phase2`, not merged. Prices and provider rules were checked on 2026-12-26.
 
 ## Goal
 
@@ -232,7 +232,10 @@ Migration 0030 is applied. One real set went through the app's own code: 8 of 8 
 Migration, angles and prompts, reference picking, fal queue client, limits, tests. Nothing visible.
 **Done when:** tests pass, and a script makes a full set for Zack and saves it.
 
-### Phase 2: Add photos and check them
+### Phase 2: Add photos and check them (built 2026-12-27)
+Migration 0031 is applied. Only admins can open the page. The photo check hasn't read a real photo yet: the Claude key
+is only on the live site. Before anyone else gets in, limit photo checks per person per day.
+
 Page, upload, consent, photo check, "what's missing" messages.
 **Done when:** blurry, group, sunglasses and unreadable files each get the right message, and a good set moves on.
 
