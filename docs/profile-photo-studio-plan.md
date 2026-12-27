@@ -1,6 +1,6 @@
 # Profile photo studio: build plan
 
-Written 2026-12-26. Status: phase 0 passed; phase 1 built on `photo-studio-phase1`, not merged. Prices and provider rules were
+Written 2026-12-26. Status: phase 0 passed; phase 1 built on `photo-studio-phase1`, not merged. Prices and provider rules were checked on 2026-12-26.
 
 ## Goal
 
