@@ -1,6 +1,6 @@
 # Profile photo studio: build plan
 
-Written 2026-12-26. Status: proposed, nothing built. Prices and provider rules checked the same day.
+Written 2026-12-26. Status: phase 0 passed; phase 1 built on `photo-studio-phase1`, not merged. Prices and provider rules were
 
 ## Goal
 
@@ -55,7 +55,7 @@ Made pictures carry a small "Made by Valette" label on Profile, so nobody mistak
    because that original could be a format the image model can't read and still hold its location.
 2. Claude reads all the photos in one call and returns, for each: framing (full, waist up, face), facing direction,
    problems, and whether the person could be under 18. Any sign of a minor stops the set.
-3. Code, not Claude, picks up to 6 references: best full body, best face, then side, back and the sharpest others.
+3. Code, not Claude, picks up to 5 references: best full body, best face, then side, back and the sharpest others.
 4. Two front pictures are made: Seedream first, then GPT corrects the head.
 5. After the pick, 7 requests go out, each with the approved front first and then the references.
    The approved front is what keeps clothes, light and body the same across the set.
@@ -104,11 +104,11 @@ is about 25 seconds (90% finish within 44), so 7 pictures could take 1.5 to 2.5 
 
 ### Database: one migration (0030 unless taken by then)
 
-`photo_sets`: id, user_id, status (`checking`, `needs_photos`, `front`, `angles`, `review`, `applied`, `failed`),
-references, chosen front, consent version and time, created and applied times. A unique index allows one open set per person.
+`photo_sets`: id, user_id, status (`checking`, `front`, `angles`, `review`, `applied`, `discarded`, `failed`),
+references, chosen front, consent version, started and created times. A unique index allows one open set per person.
 
-`photo_set_shots`: id, set_id, user_id, angle, attempt, status (`queued`, `saving`, `ready`, `flagged`, `failed`),
-request id, image path, check result, cost.
+`photo_set_shots`: id, set_id, user_id, angle, attempt, status (`sending`, `queued`, `saving`, `ready`, `failed`),
+job address, image path, cost. The check result column comes with phase 3.
 
 `profile_photos` gains `source` (`upload` or `made`, default `upload`). It drives the label and stops made pictures from
 being used as references for a later set. `savePhotoSlot` must set it back to `upload` when someone uploads over one.
@@ -225,7 +225,10 @@ Two full sets per model, 5 reference photos, second set with tighter instruction
 - Not tested yet: a second person, 4 against 6 references, 2K, the pose guide, Claude's result check (no Claude key on this
   computer), and how long the model owners keep data.
 
-### Phase 1: Foundations
+### Phase 1: Foundations (built 2026-12-27)
+Migration 0030 is applied. One real set went through the app's own code: 8 of 8 angles, 76 seconds for two fronts,
+42 seconds for the other 7, $0.87 counted.
+
 Migration, angles and prompts, reference picking, fal queue client, limits, tests. Nothing visible.
 **Done when:** tests pass, and a script makes a full set for Zack and saves it.
 
@@ -255,7 +258,7 @@ Privacy and terms wording, email to Val, then Val runs it from a phone. Fix what
 
 `scripts/test-studio.mjs`, no network:
 - Every angle maps to a real, different spot, and none to Front 2
-- Reference picking: best full body and face always included, made pictures never, capped at 6
+- Reference picking: best full body and face always included, made pictures never, capped at 5
 - Prompts say "edge of the picture" and never "their left" or "their right"
 - Set and redo limits, including failed sets not counting
 - Queue replies: finished, failed, blocked by the safety filter, expired

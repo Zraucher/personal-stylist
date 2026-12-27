@@ -184,7 +184,7 @@ export async function savePhotoSlot(slot: string, path: string): Promise<Result>
   const { data: old } = await supabase.from("profile_photos").select("image_path").eq("user_id", user.id).eq("slot", slot).maybeSingle();
   const { error } = await supabase
     .from("profile_photos")
-    .upsert({ user_id: user.id, slot, image_path: path, updated_at: new Date().toISOString() }, { onConflict: "user_id,slot" });
+    .upsert({ user_id: user.id, slot, image_path: path, source: "upload", updated_at: new Date().toISOString() }, { onConflict: "user_id,slot" });
   if (error) return { ok: false, error: SAVE_FAILED };
   if (old?.image_path && old.image_path !== path) {
     await supabase.storage.from(CLOSET_BUCKET).remove([old.image_path as string]);
