@@ -4,7 +4,7 @@ import { z } from "zod";
 import { isAdmin } from "@/lib/admin";
 import { blobToImage, MODELS, structured } from "@/lib/ai/claude";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
-import { isFace, MAX_PHOTOS, Seen, toChecked, type Checked } from "./readings";
+import { asReal, isFace, looksComputerMade, MAX_PHOTOS, Seen, toChecked, type Checked } from "./readings";
 
 // The photos a person drops in, before any picture is made. They live in <user id>/studio/<set id>/in/.
 // `db` is the admin client, as in run.ts: every function takes the signed-in person's id.
@@ -92,6 +92,13 @@ export async function markNewest(db: SupabaseClient, userId: string, setId: stri
   const readings = (await dropped(db, userId, setId)).flatMap((p) => p.reading ?? []);
   if (!readings.some((r) => r.path === path && isFace(r))) return false;
   return saveReadings(db, setId, readings.map((r) => ({ ...r, newest: r.path === path })));
+}
+
+/** The computer-made check guesses, and has called the same photo both ways, so the person has the last word. */
+export async function markReal(db: SupabaseClient, userId: string, setId: string, path: string): Promise<boolean> {
+  const readings = (await dropped(db, userId, setId)).flatMap((p) => p.reading ?? []);
+  if (!readings.some((r) => r.path === path && looksComputerMade(r))) return false;
+  return saveReadings(db, setId, readings.map((r) => (r.path === path ? asReal(r) : r)));
 }
 
 /** Deletes the set's photos and pictures and closes it. Not while pictures are being made: those are paid for and still arriving. */

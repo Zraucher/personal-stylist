@@ -8,8 +8,9 @@ import { compressImage } from "@/lib/closet/compress";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { PageDropOverlay, usePageDrop } from "@/lib/page-drop";
 import { createClient } from "@/lib/supabase/client";
-import { guesses, isFace, MAX_PHOTOS, needs, type Checked } from "@/lib/studio/readings";
-import { agreeAndStart, deleteStudioSet, looksLikeMeNow, removeStudioPhoto } from "./actions";
+import { guesses, isFace, looksComputerMade, MAX_PHOTOS, needs, type Checked } from "@/lib/studio/readings";
+import { greyThumb, samePhoto } from "@/lib/studio/same-photo";
+import { agreeAndStart, deleteStudioSet, itsARealPhoto, looksLikeMeNow, removeStudioPhoto } from "./actions";
 
 type Photo = { path: string; url: string | null; reading: Checked | null };
 type Props = { status: "checking" | "front" | "angles" | "review" | null; folder: string | null; photos: Photo[] };
@@ -59,14 +60,36 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
       const room = MAX_PHOTOS - photos.length;
       if (files.length > room) problems.push(`You can add up to ${MAX_PHOTOS} photos, so we took the first ${Math.max(0, room)}.`);
       const store = createClient().storage.from(CLOSET_BUCKET);
+      const [small, had] = await Promise.all([
+        Promise.all(files.slice(0, Math.max(0, room)).map(async (file) => ({ file, ...(await compressImage(file)) }))),
+        Promise.all(
+          photos.map(async (p) => {
+            try {
+              return [await greyThumb(await (await fetch(p.url!)).blob())];
+            } catch {
+              return []; // A photo we can't load just isn't compared.
+            }
+          })
+        ),
+      ]);
+      const seen = had.flat();
+      const fresh: typeof small = [];
+      for (const s of small) {
+        // The original came back: this browser can't open it. Redrawing is also what removes the location, so never send it as is.
+        if (s.blob === s.file) {
+          problems.push(`We couldn't open ${s.file.name}. Save it as a JPEG and add it again.`);
+          continue;
+        }
+        const thumb = await greyThumb(s.blob);
+        if (seen.some((t) => samePhoto(t, thumb))) {
+          problems.push(`You already added ${s.file.name}, so we skipped it.`);
+          continue;
+        }
+        seen.push(thumb);
+        fresh.push(s);
+      }
       const sent = await Promise.all(
-        files.slice(0, Math.max(0, room)).map(async (file) => {
-          const { blob, type } = await compressImage(file);
-          // The original came back: this browser can't open it. Redrawing is also what removes the location, so never send it as is.
-          if (blob === file) {
-            problems.push(`We couldn't open ${file.name}. Save it as a JPEG and add it again.`);
-            return false;
-          }
+        fresh.map(async ({ file, blob, type }) => {
           const { error } = await store.upload(`${folder}/${crypto.randomUUID()}.jpg`, blob, { contentType: type });
           if (error) problems.push(`Couldn't upload ${file.name}. Try again.`);
           return !error;
@@ -218,6 +241,11 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
                       <ChipButton selected={r.newest} disabled={!!busy} onClick={() => void act("Saving…", () => looksLikeMeNow(p.path))}>
                         Looks like me now
                       </ChipButton>
+                    )}
+                    {r && looksComputerMade(r) && (
+                      <Button type="button" variant="secondary" size="sm" disabled={!!busy} onClick={() => void act("Saving…", () => itsARealPhoto(p.path))}>
+                        It&apos;s a real photo<span className="sr-only">: photo {i + 1}</span>
+                      </Button>
                     )}
                     <Button type="button" variant="quiet" size="sm" disabled={!!busy} onClick={() => void act("Removing…", () => removeStudioPhoto(p.path))}>
                       Remove<span className="sr-only"> photo {i + 1}</span>

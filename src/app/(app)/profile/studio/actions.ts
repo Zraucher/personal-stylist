@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { CONSENT_VERSION, currentSet, discard, markNewest, removePhoto, studioOpen } from "@/lib/studio/photos";
+import { CONSENT_VERSION, currentSet, discard, markNewest, markReal, removePhoto, studioOpen } from "@/lib/studio/photos";
 import { openSet } from "@/lib/studio/run";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -48,6 +48,10 @@ export async function removeStudioPhoto(path: string): Promise<Result> {
 
 export async function looksLikeMeNow(path: string): Promise<Result> {
   return onMySet((db, uid, set) => markNewest(db, uid, set, String(path)), "Couldn't save that. Try again.");
+}
+
+export async function itsARealPhoto(path: string): Promise<Result> {
+  return onMySet((db, uid, set) => markReal(db, uid, set, String(path)), "Couldn't save that. Try again.");
 }
 
 export async function deleteStudioSet(): Promise<Result> {

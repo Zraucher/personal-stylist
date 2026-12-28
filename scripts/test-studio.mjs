@@ -21,8 +21,9 @@ registerHooks({
 const { ANGLE_SLOTS, pickRefs, studioPrompt, TURNED } = await import("../src/lib/studio/angles.ts");
 const { look, submit } = await import("../src/lib/studio/fal-queue.ts");
 const { ALL_SLOT_IDS } = await import("../src/lib/profile/photo-slots.ts");
-const { guesses, needs, toChecked } = await import("../src/lib/studio/readings.ts");
-const { checkPhotos, currentSet, discard, dropped, markNewest, removePhoto } = await import("../src/lib/studio/photos.ts");
+const { asReal, guesses, looksComputerMade, needs, toChecked } = await import("../src/lib/studio/readings.ts");
+const { samePhoto } = await import("../src/lib/studio/same-photo.ts");
+const { checkPhotos, currentSet, discard, dropped, markNewest, markReal, removePhoto } = await import("../src/lib/studio/photos.ts");
 const { collect, openSet, pickFront, redo, REDOS_PER_SET, startFronts } = await import("../src/lib/studio/run.ts");
 
 const ME = "user-1";
@@ -297,6 +298,31 @@ test("only new or changed photos are checked, and removing one keeps the rest", 
   assert.equal(await removePhoto(db, ME, id, at("a.jpg")), true);
   assert.equal(await removePhoto(db, ME, id, "user-2/studio/x/in/a.jpg"), false);
   assert.deepEqual((await dropped(db, ME, id)).map((p) => [p.path, p.reading.newest]), [[at("b.jpg"), true], [at("c.jpg"), false]]);
+});
+
+test("saying it's a real photo clears only the computer-made problem, and only on your own photo", async () => {
+  const { id, at } = await dropIn("a.jpg", "b.jpg", "c.jpg");
+  globalThis.claude = async () => ({ photos: [seen(1, { issue: "computer_made" }), seen(2, { issue: "computer_made", people: "several" }), seen(3, { issue: "blurry" })] });
+  await checkPhotos(db, ME, id);
+  assert.equal(await markReal(db, "user-2", id, at("a.jpg")), false);
+  assert.equal(await markReal(db, ME, id, at("a.jpg")), true);
+  assert.equal(await markReal(db, ME, id, at("b.jpg")), true);
+  assert.equal(await markReal(db, ME, id, at("c.jpg")), false);
+  const [a, b, c] = (await dropped(db, ME, id)).map((p) => p.reading.problem);
+  assert.equal(a, null);
+  assert.match(b, /Someone else/);
+  assert.match(c, /blurry/);
+  // Checked before this button existed: nothing else was noted.
+  const old = toChecked(seen(1, { issue: "computer_made" }), "p", "t");
+  delete old.ifReal;
+  assert.ok(looksComputerMade(old));
+  assert.equal(asReal(old).problem, null);
+});
+
+test("a re-saved copy is the same photo, another shot isn't", () => {
+  const shot = Array.from({ length: 256 }, (_, i) => i);
+  assert.ok(samePhoto(shot, shot.map((v, i) => v + (i % 2 ? 2 : -1))));
+  assert.ok(!samePhoto(shot, shot.map((v) => v + 30)));
 });
 
 test("a photo Claude skipped stays unchecked", async () => {

@@ -30,14 +30,20 @@ export const Seen = z.object({
 export type Seen = z.infer<typeof Seen>;
 
 /** One checked photo. `at` is the file's own time: if the file changes later, the check no longer counts. */
-export type Checked = Reading & { at: string };
+export type Checked = Reading & { at: string; /** Only on a photo called computer-made: what else is wrong with it. */ ifReal?: string | null };
 
 export function toChecked(seen: Seen, path: string, at: string): Checked {
+  const people = seen.people === "none" ? "We can't see a person in this one." : seen.people === "several" ? "Someone else is in this photo. Use one with only you." : null;
   // A collage of one person can read as several people, so these two come first.
   const wrongKind = seen.issue === "collage" || seen.issue === "computer_made";
-  const problem = wrongKind ? ISSUES[seen.issue] : seen.people === "none" ? "We can't see a person in this one." : seen.people === "several" ? "Someone else is in this photo. Use one with only you." : ISSUES[seen.issue];
-  return { path, at, framing: seen.framing, facing: seen.facing, clear: Math.min(5, Math.max(1, seen.clear)), newest: false, problem };
+  const problem = wrongKind ? ISSUES[seen.issue] : (people ?? ISSUES[seen.issue]);
+  return { path, at, framing: seen.framing, facing: seen.facing, clear: Math.min(5, Math.max(1, seen.clear)), newest: false, problem, ...(seen.issue === "computer_made" && { ifReal: people }) };
 }
+
+export const looksComputerMade = (r: Reading) => r.problem === ISSUES.computer_made;
+
+/** The person says it is a real photo. That settles only this problem: someone else in the photo still counts. */
+export const asReal = ({ ifReal, ...r }: Checked): Checked => ({ ...r, problem: ifReal ?? null });
 
 export const isFace = (r: Reading) => !r.problem && r.framing !== "full" && (r.facing === "front" || r.facing === "three_quarter");
 
