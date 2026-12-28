@@ -101,7 +101,7 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
       <Card as="section" className="space-y-4">
         <SectionTitle>What to add</SectionTitle>
         <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-stone-700">
-          <li>4 to 12 photos with only you in them.</li>
+          <li>4 to 12 real photos with only you in them, not computer-made pictures.</li>
           <li>At least one from head to feet and one clear photo of your face.</li>
           <li>A side and a back photo if you have them, so we don&apos;t have to guess.</li>
           <li>Fitted clothes, no sunglasses, no filters.</li>

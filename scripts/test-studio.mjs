@@ -265,6 +265,8 @@ test("each problem gets its own plain message", () => {
   assert.equal(say({}), null);
   assert.match(say({ people: "several", issue: "blurry" }), /Someone else/);
   assert.match(say({ people: "none" }), /can't see a person/);
+  assert.match(say({ people: "several", issue: "collage" }), /several pictures in one/);
+  assert.match(say({ issue: "computer_made" }), /real photo/);
   assert.match(say({ issue: "blurry" }), /blurry/);
   assert.match(say({ issue: "face_covered" }), /sunglasses/);
 });

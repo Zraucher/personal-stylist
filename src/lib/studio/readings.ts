@@ -8,6 +8,8 @@ export const MAX_PHOTOS = 12;
 
 const ISSUES = {
   none: null,
+  collage: "This is several pictures in one. Add them one at a time.",
+  computer_made: "This looks computer-made. Use a real photo, so your pictures look like the real you.",
   blurry: "Too blurry. Add a sharper one.",
   dark: "Too dark to see you well. Try one in daylight.",
   face_covered: "Your face is covered. Use one without sunglasses, a mask or a hand in front.",
@@ -23,7 +25,7 @@ export const Seen = z.object({
   framing: z.enum(["full", "waist_up", "face"]).describe("full: head to feet, both visible. waist_up: about waist or thighs and up. face: head and shoulders"),
   facing: z.enum(["front", "three_quarter", "side", "back"]).describe("where the body points, relative to the camera"),
   clear: z.number().int().describe("how sharp and well lit the person is, from 1 (poor) to 5 (excellent)"),
-  issue: z.enum(Object.keys(ISSUES) as [keyof typeof ISSUES, ...Array<keyof typeof ISSUES>]).describe("the one problem that makes the photo a poor guide to this person's real face or shape, else none. Never face_covered for a photo from behind; ordinary glasses, head coverings worn for faith and beards are not problems. body_hidden only for a full photo"),
+  issue: z.enum(Object.keys(ISSUES) as [keyof typeof ISSUES, ...Array<keyof typeof ISSUES>]).describe("the one problem that makes the photo a poor guide to this person's real face or shape, else none. Never face_covered for a photo from behind; ordinary glasses, head coverings worn for faith and beards are not problems. body_hidden only for a full photo. collage: several pictures in one image, even if all show the same person. computer_made: an AI-generated or rendered picture of a person rather than a camera photo; look for skin, hair, fabric and light that are too clean and even. The same outfit, place or plain studio background in several photos is normal and not a sign by itself; when unsure, it is a real photo. If collage or computer_made fits, choose it over any other problem"),
 });
 export type Seen = z.infer<typeof Seen>;
 
@@ -31,7 +33,9 @@ export type Seen = z.infer<typeof Seen>;
 export type Checked = Reading & { at: string };
 
 export function toChecked(seen: Seen, path: string, at: string): Checked {
-  const problem = seen.people === "none" ? "We can't see a person in this one." : seen.people === "several" ? "Someone else is in this photo. Use one with only you." : ISSUES[seen.issue];
+  // A collage of one person can read as several people, so these two come first.
+  const wrongKind = seen.issue === "collage" || seen.issue === "computer_made";
+  const problem = wrongKind ? ISSUES[seen.issue] : seen.people === "none" ? "We can't see a person in this one." : seen.people === "several" ? "Someone else is in this photo. Use one with only you." : ISSUES[seen.issue];
   return { path, at, framing: seen.framing, facing: seen.facing, clear: Math.min(5, Math.max(1, seen.clear)), newest: false, problem };
 }
 
