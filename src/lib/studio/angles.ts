@@ -47,13 +47,14 @@ const VIEW: Record<Angle, string> = {
 
 const LOOK =
   "Plain fitted mid-grey crew-neck t-shirt, slim charcoal trousers, plain white low-top sneakers. No watch, jewelry or belt. Seamless light grey studio background, soft even light, natural skin. Full body from head to shoes inside the frame with a little space above and below, camera at chest height, person centered. Vertical 2:3 photo.";
-/** What they wear on the head: from the photos for a front, then only from the chosen front, so the turned pictures match it. */
+// shortcut: the turned pictures name no worn items, because naming glasses or a hearing aid made them appear on people without one.
+// An aid that doesn't show from the front can be left out; ask the person about it before opening this to everyone.
 const worn = (step: Step) =>
   step === "angle"
-    ? "Glasses and head coverings: only if they are in image 1. If image 1 shows none, show none, not even the arms of glasses behind the ears"
-    : "Keep any glasses or head covering they wear";
+    ? "Everything the person wears is visible in image 1: keep that and add nothing else. Apart from that, the head, ears and neck are only natural skin and hair"
+    : "Keep any glasses, head covering, hearing aid, prosthetic or mobility aid they wear";
 const real = (step: Step) =>
-  `Keep the person's real face, hair, any facial hair, skin tone, body shape, build and proportions exactly as in the photos, and keep any hearing aid, prosthetic or mobility aid they wear. ${worn(step)}. Match the arm, chest, waist and leg size in the photos: do not add muscle, slim, enlarge, smooth, retouch or change their age. One person only, no text or logos.`;
+  `Keep the person's real face, hair, any facial hair, skin tone, body shape, build and proportions exactly as in the photos. ${worn(step)}. Match the arm, chest, waist and leg size in the photos: do not add muscle, slim, enlarge, smooth, retouch or change their age. One person only, no text or logos.`;
 const KEEP_BODY =
   "Keep everything below the neck in image 1 exactly as it is: same shoulders, arms, chest, waist, legs, pose, clothes, size in the frame, background and light. Do not add muscle. Natural, even skin tone that matches the arms, not red. One person, no text.";
 

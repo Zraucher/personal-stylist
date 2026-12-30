@@ -43,10 +43,10 @@ test("prompts give directions by the picture's edge, never the person's left or 
   assert.match(studioPrompt("angle", "270"), /LEFT EDGE/);
 });
 
-test("turned pictures take glasses from the chosen front, not from the photos", () => {
-  for (const a of TURNED) assert.match(studioPrompt("angle", a), /only if they are in image 1/);
-  assert.match(studioPrompt("body", "000"), /Keep any glasses/);
-  assert.equal(finding({ issue: "glasses" }).wrong, null);
+test("turned pictures never name worn items, which makes them appear", () => {
+  for (const a of TURNED) assert.doesNotMatch(studioPrompt("angle", a), /glasses|hearing|head covering|prosthetic/i);
+  assert.match(studioPrompt("body", "000"), /Keep any glasses.*hearing aid/);
+  assert.equal(finding({ issue: "worn" }).wrong, null);
 });
 
 test("references: best body first, newest face second, problems left out, 5 at most", () => {

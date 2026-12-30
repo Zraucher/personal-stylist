@@ -11,14 +11,14 @@ const ISSUES = {
   extra_person: { say: "Someone else may be in it.", wrong: null },
   clothes: { say: "The clothes may not match the other pictures.", wrong: null },
   hair: { say: "The hair or beard may not match.", wrong: "hair" },
-  glasses: { say: "The glasses may not match.", wrong: null },
+  worn: { say: "Something on the head or ears may not match.", wrong: null },
 } as const satisfies Record<string, { say: string; wrong: Wrong | null } | null>;
 
 export const Verdict = z.object({
   issue: z
     .enum(Object.keys(ISSUES) as [keyof typeof ISSUES, ...Array<keyof typeof ISSUES>])
     .describe(
-      "the most serious clear problem with image 1, else none. wrong_angle: clearly not the requested view. cropped: head or shoes outside the frame. body_error: extra or badly misshapen limbs, hands or feet, or one missing that image 2 shows; an arm hidden behind the body in a side view is normal. extra_person: more than one person. clothes: not a plain grey t-shirt, dark trousers and white sneakers. hair: hair length, hairstyle or facial hair clearly different from image 2, as far as this view shows it. glasses: image 1 shows glasses, or the arms of glasses at the ears, and image 2 has none, or image 2 has glasses and they are missing where this view would show them. When unsure, none"
+      "the most serious clear problem with image 1, else none. wrong_angle: clearly not the requested view. cropped: head or shoes outside the frame. body_error: extra or badly misshapen limbs, hands or feet, or one missing that image 2 shows; an arm hidden behind the body in a side view is normal. extra_person: more than one person. clothes: not a plain grey t-shirt, dark trousers and white sneakers. hair: hair length, hairstyle or facial hair clearly different from image 2, as far as this view shows it. worn: look closely at the face, head and both ears, including behind them; image 1 shows any object there that image 2 does not, however small, such as glasses, part of a frame, an earpiece or a hearing aid, or it lacks one that image 2 shows and this view would show too. When unsure, none"
     ),
 });
 export const finding = (v: z.infer<typeof Verdict>) => ISSUES[v.issue];
@@ -34,7 +34,7 @@ const EXPECT: Record<Angle, string> = {
   "315": "in a three-quarter front view, turned toward the LEFT EDGE of the picture",
 };
 export const checkText = (angle: Angle) =>
-  `Image 1 is a computer-made full-body picture that should show one person ${EXPECT[angle]}. Image 2 is a reference for hair, glasses and limbs only; ignore its pose, clothes and background. Is anything clearly wrong with image 1?`;
+  `Image 1 is a computer-made full-body picture that should show one person ${EXPECT[angle]}. Image 2 is a reference for hair, limbs and anything worn on the head only; ignore its pose, clothes and background. Is anything clearly wrong with image 1?`;
 
 export type ShotRow = {
   id: string;
