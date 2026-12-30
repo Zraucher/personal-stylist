@@ -15,6 +15,17 @@ export type Angle = keyof typeof ANGLE_SLOTS;
 export const TURNED = (Object.keys(ANGLE_SLOTS) as Angle[]).filter((a) => a !== "000");
 export type Step = "body" | "face" | "angle";
 
+/** What was wrong with the try before, added to the next request. */
+const FIX = {
+  face: "The last try got the face wrong: match the real face in the photos as closely as you can.",
+  hair: "The last try got the hair wrong: match the hairline, hairstyle, hair length and any facial hair exactly.",
+  body: "The last try got the body shape wrong: match the real shoulders, arms, chest, waist and legs in the photos, no slimmer, larger or more muscular.",
+  skin: "The last try got the skin tone wrong: match the real skin tone in the photos on the face, neck and arms.",
+  pose: "The last try had the wrong pose, or part of the body wrong or cut off: follow the direction exactly, with natural hands and feet and the whole body inside the frame.",
+} as const;
+export type Wrong = keyof typeof FIX;
+export const WRONGS = Object.keys(FIX) as [Wrong, ...Wrong[]];
+
 // Directions are written from the picture's edges: image models mix up "their left".
 type Edge = "RIGHT" | "LEFT";
 const quarter = (e: Edge) =>
@@ -41,7 +52,11 @@ const REAL =
 const KEEP_BODY =
   "Keep everything below the neck in image 1 exactly as it is: same shoulders, arms, chest, waist, legs, pose, clothes, size in the frame, background and light. Do not add muscle. Natural, even skin tone that matches the arms, not red. One person, no text.";
 
-export function studioPrompt(step: Step, angle: Angle): string {
+export function studioPrompt(step: Step, angle: Angle, wrong?: Wrong | null): string {
+  return wrong ? `${basePrompt(step, angle)} ${FIX[wrong]}` : basePrompt(step, angle);
+}
+
+function basePrompt(step: Step, angle: Angle): string {
   if (step === "body")
     return `Photorealistic studio photo of the person in these photos (all the same person). Image 1 shows their full body and build. Image 2 is the most recent: copy its hairstyle, hair length and any facial hair exactly, and ignore different hair in the older photos. Show them ${VIEW[angle]}. Neutral, relaxed expression. ${LOOK} ${REAL}`;
   if (step === "face" && angle === "000")
@@ -60,7 +75,8 @@ export type Reading = {
   newest: boolean;
   problem: string | null;
 };
-export type Refs = { photos: string[]; faces: string[] };
+/** `first`: the attempt number of this start's first front. Earlier fronts all failed. */
+export type Refs = { photos: string[]; faces: string[]; first?: number };
 
 /**
  * Up to 5 photos, as tested: the best full body, the newest face, a side, a back, then the sharpest others.

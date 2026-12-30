@@ -5,7 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // Web push. Needs VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in the environment; without them,
 // sending is a no-op and the app hides the notification switch.
 
-export type PushKind = "morning" | "prices" | "votes";
+// "photos" has no switch of its own: it only answers something the person just started.
+export type PushKind = "morning" | "prices" | "votes" | "photos";
 /** `image`: a large preview (Android/Chrome show it; Safari ignores it). Must load without signing in. */
 export type PushMessage = { title: string; body: string; url: string; tag?: string; image?: string };
 

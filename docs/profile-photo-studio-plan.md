@@ -1,6 +1,6 @@
 # Profile photo studio: build plan
 
-Written 2026-12-26. Status: phase 0 passed; phases 1 and 2 live. Prices and provider rules were checked on 2026-12-26.
+Written 2026-12-26. Status: phase 0 passed; phases 1 and 2 live; phase 3 built. Prices and provider rules were checked on 2026-12-26.
 
 ## Goal
 
@@ -241,7 +241,12 @@ photos. Before anyone else gets in, limit photo checks per person per day.
 Page, upload, consent, photo check, "what's missing" messages.
 **Done when:** blurry, group, sunglasses and unreadable files each get the right message, and a good set moves on.
 
-### Phase 3: Make the pictures
+### Phase 3: Make the pictures (built 2026-12-29)
+Needs migration 0032. Fronts are only labelled by the result check; the 7 turned pictures get one free automatic redo.
+If both fronts fail, the person goes back to their photos and the start doesn't count. Not tried yet: a real run on the
+live site, including how often Claude's check is right. A redo replaces the picture before it; going back to an earlier
+one belongs in phase 4's review screen.
+
 Front choice, the 7 angles, live progress, result check, redo, notification, picking up after closing the app.
 **Done when:** closing the app halfway and coming back finishes the set, and two open tabs don't double the charge.
 

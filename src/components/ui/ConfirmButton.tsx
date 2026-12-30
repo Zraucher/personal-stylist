@@ -51,7 +51,7 @@ export function ConfirmButton({
         <p id={`${id}-t`} className="font-display text-xl font-extrabold leading-tight tracking-[-0.02em]">
           {title}
         </p>
-        {body && <p className="mt-2 text-sm leading-relaxed text-stone-600">{body}</p>}
+        {body && <div className="mt-2 text-sm leading-relaxed text-stone-600">{body}</div>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button type="button" autoFocus onClick={() => ref.current?.close()} className={buttonClass("secondary", "sm")}>
             {cancelLabel}

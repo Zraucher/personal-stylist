@@ -13,13 +13,14 @@ import { greyThumb, samePhoto } from "@/lib/studio/same-photo";
 import { agreeAndStart, deleteStudioSet, itsARealPhoto, looksLikeMeNow, removeStudioPhoto } from "./actions";
 
 type Photo = { path: string; url: string | null; reading: Checked | null };
-type Props = { status: "checking" | "front" | "angles" | "review" | null; folder: string | null; photos: Photo[] };
+/** `folder` is null until the person agrees. `failed`: the last start made no picture. */
+type Props = { folder: string | null; photos: Photo[]; setsLeft: number; failed: boolean };
 
 const FACING = { front: "facing you", three_quarter: "turned halfway", side: "side", back: "back" } as const;
 const FRAMING = { full: "Head to feet", waist_up: "Waist up", face: "Face" } as const;
 const OFFLINE = "Couldn't reach Valette. Check your connection and try again.";
 
-export default function StudioPhotos({ status, folder, photos }: Props) {
+export default function StudioPhotos({ folder, photos, setsLeft, failed }: Props) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [agreed, setAgreed] = useState(false);
@@ -52,6 +53,13 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
     if (res.ok) return [];
     const { error } = (await res.json().catch(() => ({}))) as { error?: string };
     return [error ?? "We couldn't check your photos. Try again."];
+  };
+
+  const start = async (): Promise<string[]> => {
+    const res = await fetch("/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "start" }) });
+    if (res.ok) return [];
+    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+    return [error ?? "We couldn't start your pictures. Try again."];
   };
 
   const add = (files: File[]) =>
@@ -98,8 +106,7 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
       return sent.some(Boolean) ? [...problems, ...(await check())] : problems;
     });
 
-  const open = status === "checking";
-  const dragging = usePageDrop((files) => void add(files), open && !busy);
+  const dragging = usePageDrop((files) => void add(files), !!folder && !busy);
 
   const messages = (
     <>
@@ -119,7 +126,7 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
     </ConfirmButton>
   );
 
-  if (!status)
+  if (!folder)
     return (
       <Card as="section" className="space-y-4">
         <SectionTitle>What to add</SectionTitle>
@@ -146,18 +153,6 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
         <Button type="button" variant="primary" disabled={!agreed || !!busy} onClick={() => void act("Starting…", () => agreeAndStart(agreed))}>
           Agree and continue
         </Button>
-      </Card>
-    );
-
-  if (!open)
-    return (
-      <Card as="section" className="space-y-4">
-        <SectionTitle>{status === "review" ? "You have a finished set" : "Your pictures are being made"}</SectionTitle>
-        <p className="text-[15px] leading-relaxed text-stone-600">
-          {status === "review" ? "Looking through it and saving it to your Profile is coming next. To start over with new photos, delete this set first." : "Choosing between them is coming next."}
-        </p>
-        {messages}
-        {status === "review" && deleteAll("this set")}
       </Card>
     );
 
@@ -200,13 +195,20 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
                 </ul>
               </>
             ) : (
-              <p>Your photos are ready. Making your pictures from them is coming next.</p>
+              <p>Your photos are ready.{setsLeft ? " Next, we'll make two front pictures and you pick the one that looks most like you." : " You've made 2 sets in the last 30 days, so you can't start another yet. Your photos will stay here."}</p>
             )}
           </Notice>
         )}
         {!busy && !unread && !missing.length && guessed.length > 0 && <p className="text-sm text-stone-600">Optional: with no {guessed.join(" or ")} photo, we&apos;ll have to guess what you look like from there.</p>}
 
+        {!busy && !errors.length && failed && !missing.length && <Notice tone="warn">Your last try didn&apos;t make any pictures, so it didn&apos;t count as one of your sets. Try again.</Notice>}
+
         <div className="flex flex-wrap gap-2">
+          {!unread && !missing.length && setsLeft > 0 && (
+            <Button type="button" variant="primary" disabled={!!busy} onClick={() => void run("Starting your pictures…", start)}>
+              Make my pictures
+            </Button>
+          )}
           {photos.length < MAX_PHOTOS && (
             <Button type="button" variant={unread || !missing.length ? "secondary" : "primary"} disabled={!!busy} onClick={() => fileRef.current?.click()}>
               {photos.length ? "Add more photos" : "Choose photos"}
@@ -218,6 +220,9 @@ export default function StudioPhotos({ status, folder, photos }: Props) {
             </Button>
           )}
         </div>
+        {!unread && !missing.length && setsLeft > 0 && (
+          <p className="text-sm text-stone-600">{setsLeft === 1 ? "This uses your last set for now. You get 2 every 30 days." : "This uses 1 of your 2 sets for the next 30 days."}</p>
+        )}
         <p className="hidden text-xs text-stone-500 [@media(pointer:fine)]:block">You can also drop photos anywhere on this page.</p>
 
         {photos.length > 0 && (

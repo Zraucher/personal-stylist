@@ -24,7 +24,8 @@ const { ALL_SLOT_IDS } = await import("../src/lib/profile/photo-slots.ts");
 const { asReal, guesses, looksComputerMade, needs, toChecked } = await import("../src/lib/studio/readings.ts");
 const { samePhoto } = await import("../src/lib/studio/same-photo.ts");
 const { checkPhotos, currentSet, discard, dropped, markNewest, markReal, removePhoto } = await import("../src/lib/studio/photos.ts");
-const { collect, openSet, pickFront, redo, REDOS_PER_SET, startFronts } = await import("../src/lib/studio/run.ts");
+const { collect, openSet, pickFront, redo, startFronts, viewSet } = await import("../src/lib/studio/run.ts");
+const { REDOS_PER_SET } = await import("../src/lib/studio/result.ts");
 
 const ME = "user-1";
 const read = (path, framing, facing, more = {}) => ({ path, framing, facing, clear: 3, newest: false, problem: null, ...more });
@@ -88,7 +89,7 @@ function query(name) {
   const run = () => {
     const rows = (tables[name] ??= []);
     if (op === "insert") {
-      const fresh = [payload].flat().map((r) => ({ id: `${name}-${rows.length}-${Math.random()}`, status: name === "photo_sets" ? "checking" : "sending", usd: 0, since: new Date().toISOString(), ...r }));
+      const fresh = [payload].flat().map((r) => ({ id: `${name}-${rows.length}-${Math.random()}`, status: name === "photo_sets" ? "checking" : "sending", usd: 0, problem: null, auto: false, since: new Date().toISOString(), ...r }));
       const clash = fresh.some((f) => rows.some((r) => (name === "photo_sets" ? r.user_id === f.user_id && ["checking", "front", "angles", "review"].includes(r.status) : r.set_id === f.set_id && r.angle === f.angle && r.attempt === f.attempt)));
       if (clash) return { data: null, error: { message: "duplicate key" } };
       rows.push(...fresh);
@@ -114,11 +115,12 @@ function query(name) {
 const db = (globalThis.fakeDb = {
   from: query,
   rpc: async (_, { amount }) => (tables.spend.push(amount), { error: null }),
-  storage: { from: () => ({ createSignedUrl: async (p) => ({ data: { signedUrl: `signed:${p}` } }), upload: async (p) => (files.push(p), { error: null }), ...drops }) },
+  storage: { from: () => ({ createSignedUrl: async (p) => ({ data: { signedUrl: `signed:${p}` } }), upload: async (p) => (files.push(p), (stored[p] = "t"), { error: null }), ...drops }) },
 });
 beforeEach(() => {
   process.env.FAL_KEY = "k";
   [orders, jobs, tables, files, stored] = [[], {}, { spend: [] }, [], {}];
+  globalThis.claude = async () => ({ issue: "none" });
 });
 const total = () => Math.round(tables.spend.reduce((a, b) => a + b, 0) * 100) / 100;
 const age = (row, minutes) => (row.since = new Date(Date.now() - minutes * 60_000).toISOString());
@@ -126,6 +128,7 @@ const shots = () => tables.photo_set_shots;
 async function started() {
   const id = await openSet(db, ME, 1);
   const at = `${ME}/studio/${id}/`;
+  stored[at + "face.jpg"] = "t";
   assert.deepEqual(await startFronts(db, ME, id, [read(at + "body.jpg", "full", "front"), read(at + "face.jpg", "face", "front", { newest: true })]), { ok: true });
   return id;
 }
@@ -196,16 +199,22 @@ test("only the owner can touch a set, and only with photos from that set", async
   assert.equal(orders.length, 0);
 });
 
-test("when both fronts fail the set fails, and it doesn't use up the month", async () => {
+test("when both fronts fail the person is back at their photos, it doesn't use up the month, and they can start again", async () => {
   for (const status of ["applied", "failed", "failed"]) (tables.photo_sets ??= []).push({ id: status + Math.random(), user_id: ME, status, started_at: new Date().toISOString() });
   const id = await started();
   jobs["https://queue.fal.run/x/requests/1"] = jobs["https://queue.fal.run/x/requests/2"] = "broken";
-  assert.equal((await collect(db, ME, id)).status, "failed");
+  assert.equal((await collect(db, ME, id)).status, "checking");
   assert.equal(total(), 0);
-  tables.photo_sets.push({ id: "second", user_id: ME, status: "discarded", started_at: new Date().toISOString() });
+  const at = `${ME}/studio/${id}/`;
+  const again = [read(at + "a", "full", "front"), read(at + "b", "face", "front")];
+  assert.deepEqual(await startFronts(db, ME, id, again), { ok: true });
+  assert.equal(orders.length, 4);
+  // The old failures don't count against the new start.
+  assert.deepEqual((await viewSet(db, ME, id)).fronts.map((f) => f.making), [true, true]);
+  assert.equal((await collect(db, ME, id)).status, "front");
+  tables.photo_sets.find((s) => s.id === id).status = "discarded";
   const next = await openSet(db, ME, 1);
-  const at = `${ME}/studio/${next}/`;
-  const r = await startFronts(db, ME, next, [read(at + "a", "full", "front"), read(at + "b", "face", "front")]);
+  const r = await startFronts(db, ME, next, again.map((p) => ({ ...p, path: p.path.replace(id, next) })));
   assert.match(r.error, /every 30 days/);
 });
 
@@ -219,7 +228,7 @@ test("the daily cap stops a set before anything is ordered", async () => {
 
 test("redos: face only starts from the finished picture, the limit holds, failures are free", async () => {
   const id = await reviewed();
-  assert.deepEqual(await redo(db, ME, id, "045", true), { ok: true });
+  assert.deepEqual(await redo(db, ME, id, "045", "face"), { ok: true });
   assert.match(orders.at(-1).url, /gpt-image/);
   assert.equal(orders.at(-1).image_urls[0], `signed:${ME}/studio/${id}/045-1-angle.png`);
   await collect(db, ME, id);
@@ -241,8 +250,9 @@ test("a server that stopped partway doesn't leave a set stuck", async () => {
   age(shots()[0], 11);
   Object.assign(shots()[1], { status: "sending", job_url: null });
   age(shots()[1], 3);
-  assert.equal((await collect(db, ME, id)).status, "failed");
+  assert.equal((await collect(db, ME, id)).status, "checking");
 
+  tables.photo_sets = [];
   tables.photo_set_shots = [];
   const lost = await openSet(db, ME, 1);
   const row = tables.photo_sets.find((s) => s.id === lost);
@@ -250,6 +260,61 @@ test("a server that stopped partway doesn't leave a set stuck", async () => {
   assert.equal((await collect(db, ME, lost)).status, "angles");
   age(row, 3);
   assert.equal((await collect(db, ME, lost)).status, "review");
+});
+
+test("a turned picture that fails its check is made once more for free, then shown with what looks wrong", async () => {
+  const id = await started();
+  await collect(db, ME, id);
+  await collect(db, ME, id);
+  await pickFront(db, ME, id, shots()[0].id);
+  globalThis.claude = async (o) => ({ issue: o.text.includes("directly behind") ? "wrong_angle" : "none" });
+  // Two tabs looking at once still order one extra.
+  await Promise.all([collect(db, ME, id), collect(db, ME, id)]);
+  assert.equal(orders.length, 4 + 7 + 1);
+  assert.match(orders.at(-1).prompt, /follow the direction exactly/);
+  let view = await viewSet(db, ME, id);
+  assert.equal(view.status, "angles");
+  assert.equal(view.angles.find((a) => a.angle === "180").making, true);
+  assert.equal((await collect(db, ME, id)).status, "review");
+  view = await viewSet(db, ME, id);
+  assert.match(view.angles.find((a) => a.angle === "180").problem, /turned the wrong way/);
+  assert.equal(view.angles.filter((a) => a.path).length, 8);
+  assert.equal(view.redosLeft, REDOS_PER_SET);
+  assert.equal(orders.length, 4 + 7 + 1);
+});
+
+test("a check that breaks or never comes back still shows the picture", async () => {
+  const id = await started();
+  await collect(db, ME, id);
+  globalThis.claude = async () => { throw new Error("no credit"); };
+  await collect(db, ME, id);
+  assert.deepEqual(shots().map((s) => [s.status, s.problem]), [["ready", null], ["ready", null]]);
+  shots()[0].status = "checking";
+  assert.equal((await collect(db, ME, id)).working, true);
+  age(shots()[0], 3);
+  assert.equal((await collect(db, ME, id)).working, false);
+  assert.equal(shots()[0].status, "ready");
+});
+
+test("the page shows the last good picture while a redo is made or after it failed, and what's missing", async () => {
+  const id = await reviewed();
+  jobs[`https://queue.fal.run/x/requests/${orders.length + 1}`] = "broken";
+  await redo(db, ME, id, "090", "pose");
+  const side = async () => (await viewSet(db, ME, id)).angles.find((a) => a.angle === "090");
+  assert.deepEqual([(await side()).making, !!(await side()).path], [true, true]);
+  await collect(db, ME, id);
+  assert.deepEqual([(await side()).making, (await side()).failed, !!(await side()).path], [false, true, true]);
+  tables.photo_set_shots = shots().filter((s) => s.angle !== "090");
+  const view = await viewSet(db, ME, id);
+  assert.equal(view.working, false);
+  assert.deepEqual([(await side()).failed, (await side()).path], [true, null]);
+});
+
+test("a wrong face from behind makes a new picture, because there is no face to correct", async () => {
+  const id = await reviewed();
+  await redo(db, ME, id, "180", "hair");
+  assert.match(orders.at(-1).url, /seedream/);
+  assert.match(orders.at(-1).prompt, /hair wrong/);
 });
 
 // --- the photo check -------------------------------------------------------------
@@ -348,6 +413,9 @@ test("deleting a set removes photos and pictures, but not while pictures are bei
   tables.photo_sets[0].status = "angles";
   assert.equal(await discard(db, ME, id), false);
   tables.photo_sets[0].status = "review";
+  tables.photo_set_shots = [{ id: "s", set_id: id, status: "queued" }];
+  assert.equal(await discard(db, ME, id), false);
+  tables.photo_set_shots[0].status = "ready";
   assert.equal(await discard(db, ME, id), true);
   assert.deepEqual(Object.keys(stored), [`${ME}/profile/keep.jpg`]);
 });

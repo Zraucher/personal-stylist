@@ -101,10 +101,13 @@ export async function markReal(db: SupabaseClient, userId: string, setId: string
   return saveReadings(db, setId, readings.map((r) => (r.path === path ? asReal(r) : r)));
 }
 
+const DISCARDABLE = ["checking", "front", "review"];
 /** Deletes the set's photos and pictures and closes it. Not while pictures are being made: those are paid for and still arriving. */
 export async function discard(db: SupabaseClient, userId: string, setId: string): Promise<boolean> {
-  const { data: set } = await db.from("photo_sets").select("id").eq("id", setId).eq("user_id", userId).in("status", ["checking", "review"]).maybeSingle();
+  const { data: set } = await db.from("photo_sets").select("id").eq("id", setId).eq("user_id", userId).in("status", DISCARDABLE).maybeSingle();
   if (!set) return false;
+  const { data: making, error: readError } = await db.from("photo_set_shots").select("id").eq("set_id", setId).in("status", ["sending", "queued", "saving", "checking"]);
+  if (readError || making.length) return false;
   const root = `${userId}/studio/${setId}`;
   const store = db.storage.from(CLOSET_BUCKET);
   const lists = await Promise.all([root, `${root}/in`].map(async (dir) => ({ dir, ...(await store.list(dir, { limit: 1000 })) })));
@@ -113,7 +116,7 @@ export async function discard(db: SupabaseClient, userId: string, setId: string)
   const files = lists.flatMap(({ dir, data }) => (data ?? []).filter((f) => f.id).map((f) => `${dir}/${f.name}`));
   // Files first: if this fails the set stays open, so the person can try again and nothing is left behind.
   if (files.length && (await store.remove(files)).error) return false;
-  const { data, error } = await db.from("photo_sets").update({ status: "discarded", readings: [], refs: null, front_path: null }).eq("id", setId).in("status", ["checking", "review"]).select("id");
+  const { data, error } = await db.from("photo_sets").update({ status: "discarded", readings: [], refs: null, front_path: null }).eq("id", setId).in("status", DISCARDABLE).select("id");
   if (error) console.error("photo set discard failed", error.message);
   return !!data?.length;
 }
