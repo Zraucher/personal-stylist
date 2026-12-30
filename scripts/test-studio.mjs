@@ -25,7 +25,7 @@ const { asReal, guesses, looksComputerMade, needs, toChecked } = await import(".
 const { samePhoto } = await import("../src/lib/studio/same-photo.ts");
 const { checkPhotos, currentSet, discard, dropped, markNewest, markReal, removePhoto } = await import("../src/lib/studio/photos.ts");
 const { collect, openSet, pickFront, redo, startFronts, viewSet } = await import("../src/lib/studio/run.ts");
-const { REDOS_PER_SET } = await import("../src/lib/studio/result.ts");
+const { finding, REDOS_PER_SET } = await import("../src/lib/studio/result.ts");
 
 const ME = "user-1";
 const read = (path, framing, facing, more = {}) => ({ path, framing, facing, clear: 3, newest: false, problem: null, ...more });
@@ -41,6 +41,12 @@ test("prompts give directions by the picture's edge, never the person's left or 
   for (const a of Object.keys(ANGLE_SLOTS)) for (const s of ["body", "face", "angle"]) assert.doesNotMatch(studioPrompt(s, a), /(their|his|her) (left|right)/i);
   assert.match(studioPrompt("angle", "090"), /RIGHT EDGE/);
   assert.match(studioPrompt("angle", "270"), /LEFT EDGE/);
+});
+
+test("turned pictures take glasses from the chosen front, not from the photos", () => {
+  for (const a of TURNED) assert.match(studioPrompt("angle", a), /only if they are in image 1/);
+  assert.match(studioPrompt("body", "000"), /Keep any glasses/);
+  assert.equal(finding({ issue: "glasses" }).wrong, null);
 });
 
 test("references: best body first, newest face second, problems left out, 5 at most", () => {

@@ -47,8 +47,13 @@ const VIEW: Record<Angle, string> = {
 
 const LOOK =
   "Plain fitted mid-grey crew-neck t-shirt, slim charcoal trousers, plain white low-top sneakers. No watch, jewelry or belt. Seamless light grey studio background, soft even light, natural skin. Full body from head to shoes inside the frame with a little space above and below, camera at chest height, person centered. Vertical 2:3 photo.";
-const REAL =
-  "Keep the person's real face, hair, any facial hair, skin tone, body shape, build and proportions exactly as in the photos, and keep any glasses, head covering, hearing aid, prosthetic or mobility aid they wear. Match the arm, chest, waist and leg size in the photos: do not add muscle, slim, enlarge, smooth, retouch or change their age. One person only, no text or logos.";
+/** What they wear on the head: from the photos for a front, then only from the chosen front, so the turned pictures match it. */
+const worn = (step: Step) =>
+  step === "angle"
+    ? "Glasses and head coverings: only if they are in image 1. If image 1 shows none, show none, not even the arms of glasses behind the ears"
+    : "Keep any glasses or head covering they wear";
+const real = (step: Step) =>
+  `Keep the person's real face, hair, any facial hair, skin tone, body shape, build and proportions exactly as in the photos, and keep any hearing aid, prosthetic or mobility aid they wear. ${worn(step)}. Match the arm, chest, waist and leg size in the photos: do not add muscle, slim, enlarge, smooth, retouch or change their age. One person only, no text or logos.`;
 const KEEP_BODY =
   "Keep everything below the neck in image 1 exactly as it is: same shoulders, arms, chest, waist, legs, pose, clothes, size in the frame, background and light. Do not add muscle. Natural, even skin tone that matches the arms, not red. One person, no text.";
 
@@ -58,12 +63,12 @@ export function studioPrompt(step: Step, angle: Angle, wrong?: Wrong | null): st
 
 function basePrompt(step: Step, angle: Angle): string {
   if (step === "body")
-    return `Photorealistic studio photo of the person in these photos (all the same person). Image 1 shows their full body and build. Image 2 is the most recent: copy its hairstyle, hair length and any facial hair exactly, and ignore different hair in the older photos. Show them ${VIEW[angle]}. Neutral, relaxed expression. ${LOOK} ${REAL}`;
+    return `Photorealistic studio photo of the person in these photos (all the same person). Image 1 shows their full body and build. Image 2 is the most recent: copy its hairstyle, hair length and any facial hair exactly, and ignore different hair in the older photos. Show them ${VIEW[angle]}. Neutral, relaxed expression. ${LOOK} ${real(step)}`;
   if (step === "face" && angle === "000")
     return `Edit image 1. Change only the head so it is clearly the real person in the other images (all the same person). Image 2 is the most recent: match its hairstyle, hair length and any facial hair. Neutral, relaxed expression, facing the camera. ${KEEP_BODY}`;
   if (step === "face")
     return `Edit image 1. Change only the head so it is clearly the same person as in the other images. Image 2 is the approved front view; the others are real photos. Keep the head turned exactly the way it is in image 1, with the hair and any facial hair from image 2. ${KEEP_BODY}`;
-  return `Photorealistic studio photo of the same person. Image 1 is the approved front view: keep the same clothes, lighting, background, scale, body and hair. The other images show the same person's real face and build. Now show them ${VIEW[angle]}. Neutral expression, standing naturally. ${LOOK} ${REAL}`;
+  return `Photorealistic studio photo of the same person. Image 1 is the approved front view: keep the same clothes, lighting, background, scale, body and hair. The other images show the same person's real face and build. Now show them ${VIEW[angle]}. Neutral expression, standing naturally. ${LOOK} ${real(step)}`;
 }
 
 /** What the photo check says about one dropped photo. `clear` runs from 1 (poor) to 5 (sharp). */
