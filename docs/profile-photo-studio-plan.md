@@ -1,6 +1,6 @@
 # Profile photo studio: build plan
 
-Written 2026-12-26. Status: phase 0 passed; phases 1 and 2 live; phase 3 built. Prices and provider rules were checked on 2026-12-26.
+Written 2026-12-26. Status: phase 0 passed; phases 1 to 3 live; phase 4 built. Prices and provider rules were checked on 2026-12-26.
 
 ## Goal
 
@@ -250,7 +250,14 @@ one belongs in phase 4's review screen.
 Front choice, the 7 angles, live progress, result check, redo, notification, picking up after closing the app.
 **Done when:** closing the app halfway and coming back finishes the set, and two open tabs don't double the charge.
 
-### Phase 4: Review and use
+### Phase 4: Review and use (built 2026-12-30)
+No migration. Zack's first real run (phase 3) made 8 usable pictures; naming glasses and hearing aids in the request made
+them appear, so turned pictures no longer name worn items. Before anyone else gets in, ask about a hearing aid that
+doesn't show from the front.
+The page and the server work out what a save deletes with the same function, and the server refuses if a photo the person
+didn't tick would go. Saving closes the set and deletes the rest. Which earlier try is on screen isn't remembered after
+leaving the page. The daily job deletes sets nobody has changed for 7 days. Not tried yet: a real save on the live site.
+
 Review screen, per-spot replace ticks, old front to Front 2, "Made by Valette" label, delete, daily cleanup.
 **Done when:** no existing photo is replaced without its tick, and deleting a set removes every file.
 

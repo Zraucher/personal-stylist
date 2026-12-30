@@ -10,7 +10,7 @@ import { PHOTO_GROUPS } from "@/lib/profile/photo-slots";
 import { removePhotoSlot, savePhotoSlot } from "./actions";
 import { ButtonLink, Card, Chip, ConfirmButton, Notice, SectionTitle } from "@/components/ui";
 
-type Props = { urls: Record<string, string>; /** Show the way in to making a full set. */ studio: boolean };
+type Props = { urls: Record<string, string>; /** Spots whose picture came from the photo studio. */ made: string[]; /** Show the way in to making a full set. */ studio: boolean };
 
 /** Faint figure outline for an empty slot. */
 function FigureOutline() {
@@ -22,7 +22,7 @@ function FigureOutline() {
   );
 }
 
-export default function ProfilePhotos({ urls, studio }: Props) {
+export default function ProfilePhotos({ urls, made, studio }: Props) {
   const router = useRouter();
   const [active, setActive] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -178,7 +178,7 @@ export default function ProfilePhotos({ urls, studio }: Props) {
                       >
                         {url ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={url} alt={`${g.title} ${s.label}`} className="h-full w-full object-cover" />
+                          <img src={url} alt={`${g.title} ${s.label}`} loading="lazy" className="h-full w-full object-cover" />
                         ) : (
                           <span className="flex h-full flex-col items-center justify-center gap-2 px-2 text-center text-xs font-medium text-stone-500">
                             {busy !== s.id && <FigureOutline />}
@@ -191,6 +191,11 @@ export default function ProfilePhotos({ urls, studio }: Props) {
                           </span>
                         )}
                       </button>
+                      {url && busy !== s.id && !local[s.id] && made.includes(s.id) && (
+                        <span className="pointer-events-none absolute bottom-1.5 left-1.5">
+                          <Chip tone="overlay">Made by Valette</Chip>
+                        </span>
+                      )}
                       {url && busy !== s.id && (
                         <ConfirmButton
                           title="Remove this photo?"

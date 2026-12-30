@@ -263,6 +263,7 @@ export default function StudioPhotos({ folder, photos, setsLeft, failed }: Props
         )}
       </Card>
 
+      <p className="text-sm text-stone-600">We delete these photos 7 days after you last change them here.</p>
       {deleteAll("all of these photos")}
     </div>
   );

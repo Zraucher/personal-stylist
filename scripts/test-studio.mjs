@@ -25,7 +25,9 @@ const { asReal, guesses, looksComputerMade, needs, toChecked } = await import(".
 const { samePhoto } = await import("../src/lib/studio/same-photo.ts");
 const { checkPhotos, currentSet, discard, dropped, markNewest, markReal, removePhoto } = await import("../src/lib/studio/photos.ts");
 const { collect, openSet, pickFront, redo, startFronts, viewSet } = await import("../src/lib/studio/run.ts");
-const { finding, REDOS_PER_SET } = await import("../src/lib/studio/result.ts");
+const { finding, REDOS_PER_SET, spotChanges } = await import("../src/lib/studio/result.ts");
+const { saveToProfile } = await import("../src/lib/studio/save.ts");
+const { deleteOldSets } = await import("../src/lib/studio/cleanup.ts");
 
 const ME = "user-1";
 const read = (path, framing, facing, more = {}) => ({ path, framing, facing, clear: 3, newest: false, problem: null, ...more });
@@ -101,6 +103,14 @@ function query(name) {
       rows.push(...fresh);
       return { data: structuredClone(fresh), error: null };
     }
+    if (op === "upsert") {
+      for (const p of payload) {
+        const had = rows.find((r) => r.user_id === p.user_id && r.slot === p.slot);
+        if (had) Object.assign(had, p);
+        else rows.push({ ...p });
+      }
+      return { data: null, error: null };
+    }
     const hit = rows.filter((r) => where.every((w) => w(r)));
     if (op === "update") hit.forEach((r) => Object.assign(r, payload));
     return { data: head ? null : structuredClone(hit), count: hit.length, error: null };
@@ -109,6 +119,9 @@ function query(name) {
     select: (_, o) => ((head = !!o?.head), q),
     insert: (p) => ((op = "insert"), (payload = p), q),
     update: (p) => ((op = "update"), (payload = p), q),
+    upsert: (p) => ((op = "upsert"), (payload = p), q),
+    lt: (k, v) => (where.push((r) => r[k] < v), q),
+    limit: () => q,
     eq: (k, v) => (where.push((r) => r[k] === v), q),
     neq: (k, v) => (where.push((r) => r[k] !== v), q),
     gte: (k, v) => (where.push((r) => r[k] >= v), q),
@@ -424,4 +437,106 @@ test("deleting a set removes photos and pictures, but not while pictures are bei
   tables.photo_set_shots[0].status = "ready";
   assert.equal(await discard(db, ME, id), true);
   assert.deepEqual(Object.keys(stored), [`${ME}/profile/keep.jpg`]);
+});
+
+// --- saving to the Profile -------------------------------------------------------
+const mine = (n) => `${ME}/profile/${n}.jpg`;
+function onProfile(spots) {
+  tables.profile_photos = Object.entries(spots).map(([slot, image_path]) => ({ user_id: ME, slot, image_path, source: "upload" }));
+  for (const p of Object.values(spots)) stored[p] = "t";
+}
+const spot = (slot) => tables.profile_photos.find((p) => p.user_id === ME && p.slot === slot);
+const shot = (angle) => shots().findLast((s) => s.angle === angle && s.status === "ready");
+
+test("what saving does to the photos already there", () => {
+  assert.deepEqual(spotChanges(["000", "180"], {}), { removed: [], movesFront: false });
+  assert.deepEqual(spotChanges(["000", "180"], { full_front: "a", full_back: "b" }), { removed: ["full_back"], movesFront: true });
+  assert.deepEqual(spotChanges(["000"], { full_front: "a", full_front_2: "b" }), { removed: ["full_front"], movesFront: false });
+  assert.deepEqual(spotChanges(["180"], { full_front: "a" }), { removed: [], movesFront: false });
+});
+
+test("saving fills the spots, moves the old front, and deletes the set's files but no photo without its tick", async () => {
+  const id = await reviewed();
+  onProfile({ full_front: mine("front"), full_back: mine("back"), full_side: mine("side") });
+  const front = shots().find((s) => s.image_path === tables.photo_sets[0].front_path);
+  const use = [front.id, shot("180").id, shot("045").id];
+  assert.match((await saveToProfile(db, ME, id, use, [])).error, /changed since/);
+  assert.equal(spot("full_front").image_path, mine("front"));
+  assert.ok(stored[mine("back")]);
+  assert.deepEqual(await saveToProfile(db, ME, id, use, [mine("back")]), { ok: true });
+  assert.deepEqual([spot("full_front").image_path, spot("full_front").source], [`${ME}/profile/${front.id}.png`, "made"]);
+  assert.deepEqual([spot("full_front_2").image_path, spot("full_front_2").source], [mine("front"), "upload"]);
+  assert.equal(spot("full_side").image_path, mine("side"));
+  assert.deepEqual(Object.keys(stored).sort(), [mine("front"), mine("side"), ...use.map((u) => `${ME}/profile/${u}.png`)].sort());
+  assert.equal(tables.photo_sets[0].status, "applied");
+  assert.equal(await currentSet(db, ME), null);
+});
+
+test("saving again after it stopped partway finishes the job and asks nothing new", async () => {
+  const id = await reviewed();
+  onProfile({ full_front: mine("front") });
+  const front = shots().find((s) => s.image_path === tables.photo_sets[0].front_path);
+  const real = db.from;
+  // The old front has moved, then the save itself breaks.
+  db.from = (t) => { const q = real(t); if (t === "profile_photos") q.upsert = async () => ({ error: { message: "down" } }); return q; };
+  assert.equal((await saveToProfile(db, ME, id, [front.id], [])).ok, false);
+  db.from = real;
+  assert.ok(stored[mine("front")]);
+  assert.equal(tables.photo_sets[0].status, "review");
+  assert.deepEqual(await saveToProfile(db, ME, id, [front.id], []), { ok: true });
+  assert.equal(spot("full_front_2").image_path, mine("front"));
+  assert.equal(spot("full_front").source, "made");
+});
+
+test("only finished pictures of your own set can be saved, one per spot, and only the front that was picked", async () => {
+  const id = await reviewed();
+  onProfile({});
+  const bad = async (use, who = ME) => assert.equal((await saveToProfile(db, who, id, use, [])).ok, false);
+  await bad([]);
+  await bad(["nope"]);
+  await bad([shot("180").id], "user-2");
+  await bad([shots().find((s) => s.angle === "000" && s.image_path !== tables.photo_sets[0].front_path).id]);
+  await redo(db, ME, id, "180");
+  await bad([shot("090").id]);
+  await collect(db, ME, id);
+  await bad(shots().filter((s) => s.angle === "180").map((s) => s.id));
+  assert.deepEqual(tables.profile_photos, []);
+});
+
+test("a Profile row pointing at someone else's file never gets that file deleted", async () => {
+  const id = await reviewed();
+  onProfile({ full_back: "user-2/profile/theirs.jpg" });
+  assert.deepEqual((await viewSet(db, ME, id)).spots, {});
+  assert.deepEqual(await saveToProfile(db, ME, id, [shot("180").id], []), { ok: true });
+  assert.ok(stored["user-2/profile/theirs.jpg"]);
+});
+
+test("earlier tries stay available, and a head correction starts from the one on screen", async () => {
+  const id = await reviewed();
+  onProfile({});
+  const first = shot("090");
+  await redo(db, ME, id, "090");
+  await collect(db, ME, id);
+  const tile = (await viewSet(db, ME, id)).angles.find((a) => a.angle === "090");
+  assert.deepEqual([tile.versions.length, tile.versions[0].id, tile.id], [2, first.id, shot("090").id]);
+  await redo(db, ME, id, "090", "hair", first.id);
+  assert.equal(orders.at(-1).image_urls[0], `signed:${first.image_path}`);
+  await collect(db, ME, id);
+  assert.deepEqual(await saveToProfile(db, ME, id, [first.id], []), { ok: true });
+  assert.equal(spot("full_side").image_path, `${ME}/profile/${first.id}.png`);
+});
+
+test("the daily job deletes sets left alone for a week, not ones still in use", async () => {
+  const id = await reviewed();
+  const set = tables.photo_sets.find((s) => s.id === id);
+  const days = (n) => n * 24 * 60;
+  assert.equal(await deleteOldSets(db), 0);
+  age(set, days(8));
+  assert.equal(await deleteOldSets(db), 0); // Its pictures are newer: a redo yesterday, say.
+  shots().forEach((s) => age(s, days(8)));
+  Object.assign(shot("315"), { status: "queued", job_url: "https://queue.fal.run/old" });
+  jobs["https://queue.fal.run/old"] = "gone";
+  assert.equal(await deleteOldSets(db), 1);
+  assert.equal(set.status, "discarded");
+  assert.deepEqual(Object.keys(stored).filter((p) => p.includes(id)), []);
 });

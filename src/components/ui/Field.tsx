@@ -41,7 +41,7 @@ export function Field({ label, hint, error, srOnly = false, className, children 
 export function Checkbox({ label, className, ...rest }: Omit<ComponentProps<"input">, "type"> & { label: ReactNode }) {
   return (
     <label className={cx("tap inline-flex cursor-pointer items-center gap-2.5 text-sm", className)}>
-      <input type="checkbox" className="size-[18px] accent-stone-900" {...rest} />
+      <input type="checkbox" className="size-[18px] shrink-0 accent-stone-900" {...rest} />
       {label}
     </label>
   );

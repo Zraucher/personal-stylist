@@ -4,6 +4,7 @@ import { signedImageUrls } from "@/lib/closet/images";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { currentSet, dropFolder, dropped, studioOpen } from "@/lib/studio/photos";
+import { pathsOf } from "@/lib/studio/result";
 import { failedBefore, setsLeft, viewSet } from "@/lib/studio/run";
 import StudioPhotos from "./StudioPhotos";
 import StudioPictures from "./StudioPictures";
@@ -21,7 +22,7 @@ export default async function StudioPage() {
   const set = await currentSet(db, user.id);
   const making = set && set.status !== "checking" ? await viewSet(db, user.id, set.id) : null;
   const [photos, left, failed] = making ? [[], 0, false] : await Promise.all([set ? dropped(db, user.id, set.id) : [], setsLeft(db, user.id), set ? failedBefore(db, set.id) : false]);
-  const urls = await signedImageUrls(supabase, making ? [...making.fronts, ...making.angles].map((t) => t.path) : photos.map((p) => p.path));
+  const urls = await signedImageUrls(supabase, making ? pathsOf(making) : photos.map((p) => p.path));
 
   return (
     <div className="space-y-6">

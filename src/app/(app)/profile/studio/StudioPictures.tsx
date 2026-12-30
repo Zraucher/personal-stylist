@@ -7,6 +7,7 @@ import type { Angle, Wrong } from "@/lib/studio/angles";
 import type { Tile } from "@/lib/studio/result";
 import type { StudioView } from "@/lib/studio/run";
 import { deleteStudioSet } from "./actions";
+import StudioSave from "./StudioSave";
 
 type Urls = Record<string, string>;
 type Result = { ok: true } | { ok: false; error: string };
@@ -93,6 +94,8 @@ export default function StudioPictures({ initial, initialUrls }: { initial: Stud
   const [view, setView] = useState(initial);
   const [urls, setUrls] = useState(initialUrls);
   const [picked, setPicked] = useState<string | null>(null);
+  /** The try on screen for an angle, when it isn't the newest. */
+  const [back, setBack] = useState<Partial<Record<Angle, string>>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -157,7 +160,8 @@ export default function StudioPictures({ initial, initialUrls }: { initial: Stud
   const choosing = view.status === "front";
   const ready = view.fronts.filter((f) => f.path);
   const redoing = choosing && ready.length > 0 && view.working;
-  const turned = view.angles.filter((a) => a.angle !== "000");
+  const angles = view.angles.map((a) => ({ ...a, ...a.versions.find((v) => v.id === back[a.angle]) }));
+  const turned = angles.filter((a) => a.angle !== "000");
   const done = turned.filter((a) => a.path && !a.making).length;
   const failed = turned.filter((a) => a.failed && !a.path).length;
   // Fronts that didn't work only matter while they're the newest news.
@@ -226,17 +230,32 @@ export default function StudioPictures({ initial, initialUrls }: { initial: Stud
         ) : (
           <>
             <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4">
-              {view.angles.map((a) => (
+              {angles.map((a) => (
                 <li key={a.angle} className="space-y-1.5">
                   <Picture tile={a} url={a.path ? urls[a.path] : undefined} alt={NAME[a.angle]} />
                   <p className="text-sm font-medium text-stone-800">{NAME[a.angle]}</p>
                   {a.problem && !a.making && <p className="text-xs leading-relaxed text-stone-600">{a.problem}</p>}
                   {a.failed && a.path && <p className="text-xs leading-relaxed text-stone-600">The last try didn&apos;t work, so this is the one before.</p>}
+                  {view.status === "review" && !a.making && a.versions.length > 1 && (
+                    <ChipGroup label={`Which try to use: ${NAME[a.angle]}`}>
+                      {a.versions.map((v, i) => (
+                        <ChipButton key={v.id} selected={v.id === a.id} disabled={!!busy} onClick={() => setBack((had) => ({ ...had, [a.angle]: v.id }))}>
+                          <span className="sr-only">Try </span>
+                          {i + 1}
+                        </ChipButton>
+                      ))}
+                    </ChipGroup>
+                  )}
                   {view.status === "review" &&
                     a.angle !== "000" &&
                     view.redosLeft > 0 &&
                     (a.path ? (
-                      <RedoButton label="Redo" name={NAME[a.angle]} left={view.redosLeft} disabled={!!busy || a.making} onRedo={(wrong) => void post("Starting…", { action: "redo", angle: a.angle, wrong })} />
+                      <RedoButton label="Redo" name={NAME[a.angle]} left={view.redosLeft} disabled={!!busy || a.making} onRedo={(wrong) => {
+                          // Its new try is the one to show when it arrives.
+                          setBack((had) => ({ ...had, [a.angle]: undefined }));
+                          void post("Starting…", { action: "redo", angle: a.angle, wrong, from: a.id });
+                        }}
+                      />
                     ) : (
                       <Button type="button" variant="secondary" size="sm" disabled={!!busy || a.making} onClick={() => void post("Starting…", { action: "redo", angle: a.angle, wrong: null })}>
                         Make it<span className="sr-only">: {NAME[a.angle]}</span>
@@ -245,11 +264,13 @@ export default function StudioPictures({ initial, initialUrls }: { initial: Stud
                 </li>
               ))}
             </ul>
-            {view.status === "review" && !view.working && <p className="text-[15px] leading-relaxed text-stone-600">Saving these to your Profile is coming next. They&apos;ll stay here until then.</p>}
           </>
         )}
       </Card>
 
+      {view.status === "review" && <StudioSave tiles={angles} names={NAME} urls={urls} spots={view.spots} disabled={view.working || !!busy} />}
+
+      <p className="text-sm text-stone-600">We delete an open set 7 days after you last change it.</p>
       {!view.working && (
         <ConfirmButton
           title="Delete this set?"

@@ -15,11 +15,15 @@ export const studioOpen = (email: string | null | undefined) => isAdmin(email);
 /** Raise when the consent wording changes in a way people must agree to again. */
 export const CONSENT_VERSION = 1;
 
+/** An open set nobody touches is deleted after this long, photos and all. */
+export const KEEP_DAYS = 7;
+export const OPEN = ["checking", "front", "angles", "review"];
+
 export type OpenSet = { id: string; status: "checking" | "front" | "angles" | "review" };
 export type Dropped = { path: string; at: string; reading: Checked | null };
 
 export async function currentSet(db: SupabaseClient, userId: string): Promise<OpenSet | null> {
-  const { data, error } = await db.from("photo_sets").select("id, status").eq("user_id", userId).in("status", ["checking", "front", "angles", "review"]).maybeSingle();
+  const { data, error } = await db.from("photo_sets").select("id, status").eq("user_id", userId).in("status", OPEN).maybeSingle();
   if (error) throw new Error(`photo_sets read failed: ${error.message}`);
   return data as OpenSet | null;
 }
@@ -43,7 +47,7 @@ export async function dropped(db: SupabaseClient, userId: string, setId: string)
 }
 
 async function saveReadings(db: SupabaseClient, setId: string, readings: Checked[]): Promise<boolean> {
-  const { data, error } = await db.from("photo_sets").update({ readings }).eq("id", setId).eq("status", "checking").select("id");
+  const { data, error } = await db.from("photo_sets").update({ readings, since: new Date().toISOString() }).eq("id", setId).eq("status", "checking").select("id");
   if (error) console.error("photo set readings save failed", error.message);
   return !!data?.length;
 }
@@ -102,8 +106,8 @@ export async function markReal(db: SupabaseClient, userId: string, setId: string
 }
 
 const DISCARDABLE = ["checking", "front", "review"];
-/** Deletes the set's photos and pictures and closes it. Not while pictures are being made: those are paid for and still arriving. */
-export async function discard(db: SupabaseClient, userId: string, setId: string): Promise<boolean> {
+/** Deletes the set's photos and pictures and closes it: thrown away, or "applied" once its pictures are on the Profile. Not while pictures are being made: those are paid for and still arriving. */
+export async function discard(db: SupabaseClient, userId: string, setId: string, as: "discarded" | "applied" = "discarded"): Promise<boolean> {
   const { data: set } = await db.from("photo_sets").select("id").eq("id", setId).eq("user_id", userId).in("status", DISCARDABLE).maybeSingle();
   if (!set) return false;
   const { data: making, error: readError } = await db.from("photo_set_shots").select("id").eq("set_id", setId).in("status", ["sending", "queued", "saving", "checking"]);
@@ -116,7 +120,7 @@ export async function discard(db: SupabaseClient, userId: string, setId: string)
   const files = lists.flatMap(({ dir, data }) => (data ?? []).filter((f) => f.id).map((f) => `${dir}/${f.name}`));
   // Files first: if this fails the set stays open, so the person can try again and nothing is left behind.
   if (files.length && (await store.remove(files)).error) return false;
-  const { data, error } = await db.from("photo_sets").update({ status: "discarded", readings: [], refs: null, front_path: null }).eq("id", setId).in("status", DISCARDABLE).select("id");
+  const { data, error } = await db.from("photo_sets").update({ status: as, readings: [], refs: null, front_path: null }).eq("id", setId).in("status", DISCARDABLE).select("id");
   if (error) console.error("photo set discard failed", error.message);
   return !!data?.length;
 }

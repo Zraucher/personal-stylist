@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { currentSet, dropped, studioOpen } from "@/lib/studio/photos";
 import { needs } from "@/lib/studio/readings";
+import { pathsOf } from "@/lib/studio/result";
 import { collect, collectFor, pickFront, redo, startFronts, viewSet } from "@/lib/studio/run";
 
 // Starts pictures and reports progress. The work goes on after the reply, so closing the app doesn't stop it.
@@ -16,7 +17,7 @@ const KEEP_GOING_MS = 240_000;
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start") }),
   z.object({ action: z.literal("pick"), shot: z.uuid() }),
-  z.object({ action: z.literal("redo"), angle: z.enum(Object.keys(ANGLE_SLOTS) as [Angle, ...Angle[]]), wrong: z.enum(WRONGS).nullable() }),
+  z.object({ action: z.literal("redo"), angle: z.enum(Object.keys(ANGLE_SLOTS) as [Angle, ...Angle[]]), wrong: z.enum(WRONGS).nullable(), from: z.uuid().nullish() }),
 ]);
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -36,7 +37,7 @@ async function mine() {
 async function show(db: ReturnType<typeof createAdminClient>, userId: string, setId: string) {
   const view = await viewSet(db, userId, setId);
   if (!view) return fail("Couldn't find that photo set. Refresh and try again.", 409);
-  return NextResponse.json({ view, urls: await signedImageUrls(db, [...view.fronts, ...view.angles].map((t) => t.path)) });
+  return NextResponse.json({ view, urls: await signedImageUrls(db, pathsOf(view)) });
 }
 
 /** Progress. Each look also moves the work along, in case the run that started it was cut off. */
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
       if (needs(readings).length) return fail("Your photos aren't ready yet. Refresh to see what's still needed.", 409);
       result = await startFronts(db, userId, set.id, readings);
     } else if (body.action === "pick") result = await pickFront(db, userId, set.id, body.shot);
-    else result = await redo(db, userId, set.id, body.angle, body.wrong);
+    else result = await redo(db, userId, set.id, body.angle, body.wrong, body.from);
     if (!result.ok) return fail(result.error, 409);
 
     after(async () => {

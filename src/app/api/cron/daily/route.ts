@@ -6,6 +6,7 @@ import { asUser } from "@/lib/ai/budget";
 import { appendPrice, firstReadBaseline, priceCheckDue, priceNews, type PricePoint } from "@/lib/retail/price";
 import { pushConfigured, pushToUser } from "@/lib/push/send";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
+import { deleteOldSets } from "@/lib/studio/cleanup";
 import { priceAlertEmail, unsubscribeSig } from "@/lib/email/alerts";
 
 export const maxDuration = 300;
@@ -93,5 +94,8 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ checked: due.length, dropUsers: drops.size, pushes, emails });
+  // 2. Photo sets nobody came back to: we promise to delete those photos.
+  const oldSets = await deleteOldSets(admin).catch((e) => (console.error("old photo sets cleanup failed", e), 0));
+
+  return NextResponse.json({ checked: due.length, dropUsers: drops.size, pushes, emails, oldSets });
 }

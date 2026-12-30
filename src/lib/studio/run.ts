@@ -7,6 +7,7 @@ import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { signedPhoto } from "@/lib/tryon/load";
 import { ANGLE_SLOTS, pickRefs, studioPrompt, TURNED, type Angle, type Reading, type Refs, type Step, type Wrong } from "./angles";
 import { look, STEPS, submit } from "./fal-queue";
+import { profileSpots } from "./save";
 import { checkText, finding, progress, redosLeft, REDOS_PER_SET, settled, Verdict, type Progress, type ShotRow } from "./result";
 
 // Runs a photo set from start to review. `db` is the admin client, because people can't write these tables:
@@ -105,16 +106,17 @@ export async function pickFront(db: SupabaseClient, userId: string, setId: strin
   return send(db, mine, TURNED.map((angle) => ({ angle, attempt: 1, step: "angle" })));
 }
 
-/** Makes one picture again. A wrong face or hair keeps the latest finished one and corrects just its head. */
-export async function redo(db: SupabaseClient, userId: string, setId: string, angle: Angle, wrong: Wrong | null = null): Promise<Result> {
+/** Makes one picture again. A wrong face or hair keeps the finished one the person was looking at (`from`, else the latest) and corrects just its head. */
+export async function redo(db: SupabaseClient, userId: string, setId: string, angle: Angle, wrong: Wrong | null = null, from: string | null = null): Promise<Result> {
   const set = await mySet(db, userId, setId);
   if (!set || !Object.hasOwn(ANGLE_SLOTS, angle) || set.status !== (angle === "000" ? "front" : "review")) return no(NOT_FOUND);
   const shots = await shotsOf(db, setId);
   const mine = shots.filter((s) => s.angle === angle).sort((a, b) => b.attempt - a.attempt);
   if (!mine.every(settled)) return no("That picture is still being made.");
   if (!redosLeft(shots, set.status === "review")) return no(`That's all ${REDOS_PER_SET} redos for this set.`);
+  const done = mine.filter((s) => s.status === "ready");
   // From behind there is no face to correct; with no finished picture there is nothing to correct it on.
-  const base = (wrong === "face" || wrong === "hair") && angle !== "180" ? mine.find((s) => s.status === "ready")?.image_path : null;
+  const base = (wrong === "face" || wrong === "hair") && angle !== "180" ? (done.find((s) => s.id === from) ?? done[0])?.image_path : null;
   if (await asUser(userId, overDailyLimit)) return no(limitMessage());
   return send(db, set, [{ angle, attempt: (mine[0]?.attempt ?? 0) + 1, step: base ? "face" : angle === "000" ? "body" : "angle", image_path: base ?? null, wrong }]);
 }
@@ -225,13 +227,14 @@ export async function collectFor(db: SupabaseClient, userId: string, setId: stri
   }
 }
 
-export type StudioView = Progress & { status: string };
+/** `spots`: the photo in each Profile spot now, once there is something to put there. */
+export type StudioView = Progress & { status: string; spots: Record<string, string> };
 /** What the page shows for the set right now. Reads only. */
 export async function viewSet(db: SupabaseClient, userId: string, setId: string): Promise<StudioView | null> {
   const set = await mySet(db, userId, setId);
   if (!set) return null;
   const shots = (await shotsOf(db, setId)).filter((s) => fromThisStart(set, s));
-  return { status: set.status, ...progress(set.status, set.front_path, shots, (Object.keys(ANGLE_SLOTS) as Angle[]).sort()) };
+  return { status: set.status, spots: set.status === "review" ? await profileSpots(db, userId) : {}, ...progress(set.status, set.front_path, shots, (Object.keys(ANGLE_SLOTS) as Angle[]).sort()) };
 }
 
 /** For a set that is back at its photos: true when an earlier start made no picture at all. */

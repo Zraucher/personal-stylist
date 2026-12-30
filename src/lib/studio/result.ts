@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Angle, Wrong } from "./angles";
+import { ANGLE_SLOTS, type Angle, type Wrong } from "./angles.ts";
 
 // The check on each made picture, and what the page shows while a set is being made. Pure; the tests import it directly.
 
@@ -54,22 +54,20 @@ export function redosLeft(shots: ShotRow[], turned: boolean): number {
   return Math.max(0, REDOS_PER_SET - Math.max(0, used));
 }
 
-/** One spot on the page: its newest finished picture, and whether another is on its way or the last try didn't work. */
-export type Tile = { angle: Angle; id: string | null; path: string | null; problem: string | null; making: boolean; failed: boolean };
+/** One finished try. */
+export type Version = { id: string; path: string; problem: string | null };
+/** One spot on the page: its newest finished picture, and whether another is on its way or the last try didn't work. `versions` has every finished try, oldest first. */
+export type Tile = { angle: Angle; id: string | null; path: string | null; problem: string | null; making: boolean; failed: boolean; versions: Version[] };
 export type Progress = { working: boolean; redosLeft: number; fronts: Tile[]; angles: Tile[] };
 
 export function progress(status: string, frontPath: string | null, shots: ShotRow[], angles: Angle[]): Progress {
   const turned = status === "angles" || status === "review";
   const byAttempt = [...shots].sort((a, b) => a.attempt - b.attempt);
-  const tile = (angle: Angle, done: ShotRow | undefined, making: boolean, failed: boolean): Tile => ({
-    angle,
-    id: done?.id ?? null,
-    path: done?.image_path ?? null,
-    problem: done?.problem ?? null,
-    making,
-    failed,
-  });
-  const fronts = byAttempt.filter((s) => s.angle === "000").map((s) => tile("000", s.status === "ready" ? s : undefined, !settled(s), s.status === "failed"));
+  const tile = (angle: Angle, tries: ShotRow[], making: boolean, failed: boolean): Tile => {
+    const versions = tries.flatMap((s) => (s.status === "ready" && s.image_path ? [{ id: s.id, path: s.image_path, problem: s.problem }] : []));
+    return { angle, id: null, path: null, problem: null, ...versions.at(-1), making, failed, versions };
+  };
+  const fronts = byAttempt.filter((s) => s.angle === "000").map((s) => tile("000", [s], !settled(s), s.status === "failed"));
   return {
     // "angles" always moves on by itself, and so does "front" until there is something to choose from.
     working: !shots.every(settled) || status === "angles" || (status === "front" && !fronts.some((f) => f.path)),
@@ -78,11 +76,21 @@ export function progress(status: string, frontPath: string | null, shots: ShotRo
     angles: !turned
       ? []
       : angles.map((a) => {
-          if (a === "000") return { ...tile(a, undefined, false, false), path: frontPath };
+          if (a === "000") return tile(a, shots.filter((s) => s.image_path === frontPath), false, false);
           const mine = byAttempt.filter((s) => s.angle === a);
           const last = mine.at(-1);
           const making = last ? !settled(last) : status === "angles";
-          return tile(a, mine.findLast((s) => s.status === "ready"), making, !making && last?.status !== "ready");
+          return tile(a, mine, making, !making && last?.status !== "ready");
         }),
   };
 }
+
+/** What putting these angles on the Profile does to the photos there. The page shows it and the server checks it, so both use this. */
+export function spotChanges(angles: Angle[], spots: Record<string, string>): { removed: string[]; movesFront: boolean } {
+  const taken = angles.map((a) => ANGLE_SLOTS[a] as string).filter((slot) => spots[slot]);
+  const movesFront = taken.includes("full_front") && !spots.full_front_2;
+  return { removed: taken.filter((slot) => slot !== "full_front" || !movesFront), movesFront };
+}
+
+/** Every picture the page may show for a set. */
+export const pathsOf = (view: Progress & { spots: Record<string, string> }) => [...[...view.fronts, ...view.angles].flatMap((t) => t.versions.map((v) => v.path)), ...Object.values(view.spots)];

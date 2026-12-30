@@ -56,7 +56,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     supabase.from("measurements").select("*").eq("user_id", uid).maybeSingle(),
     supabase.from("style_prefs").select("*").eq("user_id", uid).maybeSingle(),
     supabase.from("brands").select("id, name, status, note").eq("user_id", uid).order("created_at", { ascending: true }),
-    supabase.from("profile_photos").select("slot, image_path").eq("user_id", uid),
+    supabase.from("profile_photos").select("slot, image_path, source").eq("user_id", uid),
     gmailState(uid),
   ]);
 
@@ -144,7 +144,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
       <BrandsCard brands={(brands ?? []) as BrandRow[]} />
 
-      <ProfilePhotos urls={photoUrls} studio={studioOpen(user!.email)} />
+      <ProfilePhotos urls={photoUrls} made={(photos ?? []).filter((p) => p.source === "made").map((p) => p.slot as string)} studio={studioOpen(user!.email)} />
 
       <AccountCard
         data={{
