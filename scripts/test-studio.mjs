@@ -18,14 +18,14 @@ registerHooks({
     return url && existsSync(fileURLToPath(url)) ? next(url.href, ctx) : next(spec, ctx);
   },
 });
-const { ANGLE_SLOTS, pickRefs, studioPrompt, TURNED } = await import("../src/lib/studio/angles.ts");
+const { aidSpot, ANGLE_SLOTS, HEARING, pickRefs, studioPrompt, TURNED } = await import("../src/lib/studio/angles.ts");
 const { look, submit } = await import("../src/lib/studio/fal-queue.ts");
 const { ALL_SLOT_IDS } = await import("../src/lib/profile/photo-slots.ts");
 const { asReal, guesses, looksComputerMade, needs, toChecked } = await import("../src/lib/studio/readings.ts");
 const { samePhoto } = await import("../src/lib/studio/same-photo.ts");
-const { checkPhotos, currentSet, discard, dropped, markNewest, markReal, removePhoto } = await import("../src/lib/studio/photos.ts");
+const { checkPhotos, CHECKS_PER_DAY, currentSet, discard, dropped, markNewest, markReal, removePhoto, studioOpen } = await import("../src/lib/studio/photos.ts");
 const { collect, openSet, pickFront, redo, startFronts, viewSet } = await import("../src/lib/studio/run.ts");
-const { finding, REDOS_PER_SET, spotChanges } = await import("../src/lib/studio/result.ts");
+const { checkText, finding, REDOS_PER_SET, spotChanges } = await import("../src/lib/studio/result.ts");
 const { saveToProfile } = await import("../src/lib/studio/save.ts");
 const { deleteOldSets } = await import("../src/lib/studio/cleanup.ts");
 
@@ -133,12 +133,17 @@ function query(name) {
 }
 const db = (globalThis.fakeDb = {
   from: query,
-  rpc: async (_, { amount }) => (tables.spend.push(amount), { error: null }),
+  rpc: async (name, { amount, n, daily_max }) => {
+    if (name !== "claim_photo_checks") return tables.spend.push(amount), { error: null };
+    if (tables.checked + n > daily_max) return { data: false, error: null };
+    tables.checked += n;
+    return { data: true, error: null };
+  },
   storage: { from: () => ({ createSignedUrl: async (p) => ({ data: { signedUrl: `signed:${p}` } }), upload: async (p) => (files.push(p), (stored[p] = "t"), { error: null }), ...drops }) },
 });
 beforeEach(() => {
   process.env.FAL_KEY = "k";
-  [orders, jobs, tables, files, stored] = [[], {}, { spend: [] }, [], {}];
+  [orders, jobs, tables, files, stored] = [[], {}, { spend: [], checked: 0 }, [], {}];
   globalThis.claude = async () => ({ issue: "none" });
 });
 const total = () => Math.round(tables.spend.reduce((a, b) => a + b, 0) * 100) / 100;
@@ -539,4 +544,52 @@ test("the daily job deletes sets left alone for a week, not ones still in use", 
   assert.equal(await deleteOldSets(db), 1);
   assert.equal(set.status, "discarded");
   assert.deepEqual(Object.keys(stored).filter((p) => p.includes(id)), []);
+});
+
+// --- opening it to others --------------------------------------------------------
+test("a hearing aid is named only where it shows, and only for someone who wears one", () => {
+  const where = (h) => TURNED.filter((a) => aidSpot(a, h)).sort().join();
+  assert.deepEqual(HEARING.map(where), ["", "180,225,270,315", "045,090,135,180", "045,090,135,180,225,270,315"]);
+  assert.match(aidSpot("180", "left"), /LEFT EDGE/); // From behind, their left is the picture's left.
+  for (const a of TURNED)
+    for (const h of HEARING) {
+      const shows = !!aidSpot(a, h);
+      for (const text of [studioPrompt("angle", a, null, h), studioPrompt("face", a, null, h), checkText(a, h)]) assert.equal(/hearing aid/.test(text), shows, `${a} ${h}`);
+      assert.doesNotMatch(studioPrompt("angle", a, null, h), /(their|his|her) (left|right)/i);
+    }
+});
+
+test("the hearing answer reaches the turned pictures and is gone when the set closes", async () => {
+  const id = await openSet(db, ME, 1);
+  const at = `${ME}/studio/${id}/`;
+  stored[at + "face.jpg"] = "t";
+  await startFronts(db, ME, id, [read(at + "body.jpg", "full", "front"), read(at + "face.jpg", "face", "front", { newest: true })], "left");
+  await collect(db, ME, id);
+  await collect(db, ME, id);
+  const before = orders.length;
+  await pickFront(db, ME, id, shots()[0].id);
+  assert.equal(orders.slice(before).filter((o) => /hearing aid/.test(o.prompt)).length, 4);
+  await collect(db, ME, id);
+  assert.equal(await discard(db, ME, id), true);
+  assert.equal(tables.photo_sets[0].refs, null);
+});
+
+test("photo checks stop at the daily limit before anything is paid for, even in a new set", async () => {
+  const id = await openSet(db, ME, 1);
+  stored[`${ME}/studio/${id}/in/a.jpg`] = "t";
+  tables.checked = CHECKS_PER_DAY;
+  let asked = 0;
+  globalThis.claude = async () => (asked++, { photos: [] });
+  assert.equal(await checkPhotos(db, ME, id), "daily_limit");
+  assert.equal(asked, 0);
+});
+
+test("the studio is open to admins and the people on its list, nobody else", () => {
+  const had = [process.env.ADMIN_EMAILS, process.env.STUDIO_EMAILS];
+  process.env.ADMIN_EMAILS = "a@example.com";
+  delete process.env.STUDIO_EMAILS;
+  assert.deepEqual(["a@example.com", "b@example.com", "", null].map(studioOpen), [true, false, false, false]);
+  process.env.STUDIO_EMAILS = "b@example.com, C@example.com";
+  assert.deepEqual(["b@example.com", "c@example.com", "d@example.com"].map(studioOpen), [true, true, false]);
+  ["ADMIN_EMAILS", "STUDIO_EMAILS"].forEach((k, i) => (had[i] === undefined ? delete process.env[k] : (process.env[k] = had[i])));
 });

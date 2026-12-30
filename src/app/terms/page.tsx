@@ -34,7 +34,7 @@ export default function TermsPage() {
         <div className="max-w-[65ch] space-y-8">
           <div className="space-y-2">
             <h1 className="font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.03em]">terms of service</h1>
-            <p className="text-stone-500">Last updated December 25, 2026</p>
+            <p className="text-stone-500">Last updated December 30, 2026</p>
           </div>
           <p className="text-stone-700">
             These terms are the agreement between you and Valette (&ldquo;we&rdquo;, &ldquo;us&rdquo;) for using myvalette.com, the Valette app and our Chrome extension. By using Valette you agree to them. If you don&apos;t agree, please don&apos;t use it. Our <Link className={linkClass} href="/privacy">privacy page</Link> explains what we do with your information.
@@ -57,6 +57,7 @@ export default function TermsPage() {
               <li>Much of what Valette tells you is written by AI. It can be wrong about color, fit, fabric, sizing, price or whether something is in stock.</li>
               <li>Check the store&apos;s own page before you buy. What you buy and wear is your decision.</li>
               <li>See it on me makes an AI picture. It shows the idea of an outfit, not how it will really fit.</li>
+              <li>Make my photos makes AI pictures of you from your own photos. They can get details of your face, body or what you wear wrong, so check them before you save them.</li>
             </ul>
           </Part>
 
@@ -72,6 +73,7 @@ export default function TermsPage() {
             <ul className="list-disc space-y-1 pl-5">
               <li>What you add to Valette stays yours. You allow us to store, copy, resize and process it, and to share it with the services that help us run Valette, only so we can provide Valette to you.</li>
               <li>Only add photos and content you have the right to use. Don&apos;t upload photos of other people without their permission, or any photo of someone under 18.</li>
+              <li>Make my photos is only for photos of yourself, with nobody else in them. We delete the photos you add there as the <Link className={linkClass} href="/privacy">privacy page</Link> describes.</li>
               <li>If you share a look by link, anyone with that link can see it until it closes.</li>
             </ul>
           </Part>

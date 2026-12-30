@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { pushToUser } from "@/lib/push/send";
-import { ANGLE_SLOTS, WRONGS, type Angle } from "@/lib/studio/angles";
+import { ANGLE_SLOTS, HEARING, WRONGS, type Angle } from "@/lib/studio/angles";
 import { signedImageUrls } from "@/lib/closet/images";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +15,7 @@ export const maxDuration = 300;
 const KEEP_GOING_MS = 240_000;
 
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("start") }),
+  z.object({ action: z.literal("start"), hearing: z.enum(HEARING) }),
   z.object({ action: z.literal("pick"), shot: z.uuid() }),
   z.object({ action: z.literal("redo"), angle: z.enum(Object.keys(ANGLE_SLOTS) as [Angle, ...Angle[]]), wrong: z.enum(WRONGS).nullable(), from: z.uuid().nullish() }),
 ]);
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
     if (body.action === "start") {
       const readings = (await dropped(db, userId, set.id)).flatMap((p) => p.reading ?? []);
       if (needs(readings).length) return fail("Your photos aren't ready yet. Refresh to see what's still needed.", 409);
-      result = await startFronts(db, userId, set.id, readings);
+      result = await startFronts(db, userId, set.id, readings, body.hearing);
     } else if (body.action === "pick") result = await pickFront(db, userId, set.id, body.shot);
     else result = await redo(db, userId, set.id, body.angle, body.wrong, body.from);
     if (!result.ok) return fail(result.error, 409);

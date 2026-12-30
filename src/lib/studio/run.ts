@@ -5,7 +5,7 @@ import { blobToImage, MODELS, structured } from "@/lib/ai/claude";
 import { limitMessage } from "@/lib/ai/cost";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { signedPhoto } from "@/lib/tryon/load";
-import { ANGLE_SLOTS, pickRefs, studioPrompt, TURNED, type Angle, type Reading, type Refs, type Step, type Wrong } from "./angles";
+import { ANGLE_SLOTS, pickRefs, studioPrompt, TURNED, type Angle, type Hearing, type Reading, type Refs, type Step, type Wrong } from "./angles";
 import { look, STEPS, submit } from "./fal-queue";
 import { profileSpots } from "./save";
 import { checkText, finding, progress, redosLeft, REDOS_PER_SET, settled, Verdict, type Progress, type ShotRow } from "./result";
@@ -77,7 +77,7 @@ export async function setsLeft(db: SupabaseClient, userId: string): Promise<numb
 }
 
 /** Picks the reference photos and orders two fronts to choose from. */
-export async function startFronts(db: SupabaseClient, userId: string, setId: string, readings: Reading[]): Promise<Result> {
+export async function startFronts(db: SupabaseClient, userId: string, setId: string, readings: Reading[], hearing: Hearing = "none"): Promise<Result> {
   if (!process.env.FAL_KEY) return no("Making photos isn't switched on yet.");
   const set = await mySet(db, userId, setId);
   if (set?.status !== "checking") return no(NOT_FOUND);
@@ -89,7 +89,7 @@ export async function startFronts(db: SupabaseClient, userId: string, setId: str
   if (await asUser(userId, overDailyLimit)) return no(limitMessage());
 
   const first = Math.max(0, ...(await shotsOf(db, setId)).map((s) => s.attempt)) + 1;
-  const mine = await claim(db, "photo_sets", set, { status: "front", refs: { ...refs, first }, started_at: new Date().toISOString() });
+  const mine = await claim(db, "photo_sets", set, { status: "front", refs: { ...refs, first, hearing }, started_at: new Date().toISOString() });
   if (!mine) return no(NOT_FOUND);
   return send(db, mine, FRONTS.map((n) => ({ angle: "000", attempt: first + n, step: "body" })));
 }
@@ -139,7 +139,7 @@ async function order(db: SupabaseClient, set: SetRow, shot: Shot): Promise<void>
   const paths =
     shot.step === "body" ? photos : shot.step === "angle" ? [set.front_path!, ...photos.slice(0, 4)] : [shot.image_path!, ...(shot.angle === "000" ? [] : [set.front_path!]), ...faces];
   const urls = (await Promise.all(paths.map((p) => signedPhoto(db, p)))).filter((u) => u !== null);
-  const job = urls.length === paths.length ? await submit(process.env.FAL_KEY!, shot.step, studioPrompt(shot.step, shot.angle, shot.wrong), urls) : null;
+  const job = urls.length === paths.length ? await submit(process.env.FAL_KEY!, shot.step, studioPrompt(shot.step, shot.angle, shot.wrong, set.refs!.hearing), urls) : null;
   await claim(db, "photo_set_shots", shot, job ? { status: "queued", job_url: job } : { status: "failed" });
 }
 
@@ -194,7 +194,7 @@ async function checkShot(db: SupabaseClient, set: SetRow, shot: Shot, image: Blo
     const { data: reference } = await db.storage.from(CLOSET_BUCKET).download(shot.angle === "000" ? set.refs!.faces[0] : set.front_path!);
     if (reference) {
       const images = await Promise.all([blobToImage(image), blobToImage(reference)]);
-      found = finding(await asUser(shot.user_id, () => structured({ schema: Verdict, system: CHECKER, text: checkText(shot.angle), images, model: MODELS.judge, maxTokens: 2000 })));
+      found = finding(await asUser(shot.user_id, () => structured({ schema: Verdict, system: CHECKER, text: checkText(shot.angle, set.refs!.hearing), images, model: MODELS.judge, maxTokens: 2000 })));
     }
   } catch (e) {
     // An unchecked picture is still worth showing.

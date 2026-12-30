@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ANGLE_SLOTS, type Angle, type Wrong } from "./angles.ts";
+import { aidSpot, ANGLE_SLOTS, type Angle, type Hearing, type Wrong } from "./angles.ts";
 
 // The check on each made picture, and what the page shows while a set is being made. Pure; the tests import it directly.
 
@@ -33,8 +33,10 @@ const EXPECT: Record<Angle, string> = {
   "270": "in a side profile, nose pointing at the LEFT EDGE of the picture",
   "315": "in a three-quarter front view, turned toward the LEFT EDGE of the picture",
 };
-export const checkText = (angle: Angle) =>
-  `Image 1 is a computer-made full-body picture that should show one person ${EXPECT[angle]}. Image 2 is a reference for hair, limbs and anything worn on the head only; ignore its pose, clothes and background. Is anything clearly wrong with image 1?`;
+export function checkText(angle: Angle, hearing: Hearing = "none"): string {
+  const aid = aidSpot(angle, hearing);
+  return `Image 1 is a computer-made full-body picture that should show one person ${EXPECT[angle]}. Image 2 is a reference for hair, limbs and anything worn on the head only; ignore its pose, clothes and background.${aid ? ` The person wears a small hearing aid on ${aid}, which image 2 may not show: seeing it there is right, and missing it counts as worn.` : ""} Is anything clearly wrong with image 1?`;
+}
 
 export type ShotRow = {
   id: string;

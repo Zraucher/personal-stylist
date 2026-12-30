@@ -1,6 +1,6 @@
 # Profile photo studio: build plan
 
-Written 2026-12-26. Status: phase 0 passed; phases 1 to 3 live; phase 4 built. Prices and provider rules were checked on 2026-12-26.
+Written 2026-12-26. Status: phase 0 passed; phases 1 to 4 live; phase 5 built, not open to Val yet. Prices and provider rules were checked on 2026-12-26.
 
 ## Goal
 
@@ -256,12 +256,18 @@ them appear, so turned pictures no longer name worn items. Before anyone else ge
 doesn't show from the front.
 The page and the server work out what a save deletes with the same function, and the server refuses if a photo the person
 didn't tick would go. Saving closes the set and deletes the rest. Which earlier try is on screen isn't remembered after
-leaving the page. The daily job deletes sets nobody has changed for 7 days. Not tried yet: a real save on the live site.
+leaving the page. The daily job deletes sets nobody has changed for 7 days. Zack's first real save worked: 8 spots filled, the old front moved to Front 2, no files left.
 
 Review screen, per-spot replace ticks, old front to Front 2, "Made by Valette" label, delete, daily cleanup.
 **Done when:** no existing photo is replaced without its tick, and deleting a set removes every file.
 
-### Phase 5: Open it up
+### Phase 5: Open it up (built 2026-12-30)
+New privacy and terms wording, a limit of 36 photo checks per person per UTC day (migration 0033; apply it before the
+code goes live), and a question about hearing aids, used only for the views where that ear shows. No picture with a
+hearing aid has been made yet.
+To let someone in, in this order: the wording is live, they've had the email, then add their address to `STUDIO_EMAILS`
+in Vercel (comma-separated) and redeploy. Before inviting people beyond Val, settle the lawyer questions above.
+
 Privacy and terms wording, email to Val, then Val runs it from a phone. Fix what comes up, then open it to all invited people.
 **Done when:** Val finishes a set without help and says it looks like her own photos would.
 

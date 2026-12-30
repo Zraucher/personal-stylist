@@ -3,11 +3,12 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, Checkbox, Chip, ChipButton, ConfirmButton, Notice, SectionTitle, Thumb } from "@/components/ui";
+import { Button, Card, Checkbox, Chip, ChipButton, ChipGroup, ConfirmButton, Notice, SectionTitle, Thumb } from "@/components/ui";
 import { compressImage } from "@/lib/closet/compress";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { PageDropOverlay, usePageDrop } from "@/lib/page-drop";
 import { createClient } from "@/lib/supabase/client";
+import type { Hearing } from "@/lib/studio/angles";
 import { guesses, isFace, looksComputerMade, MAX_PHOTOS, needs, type Checked } from "@/lib/studio/readings";
 import { greyThumb, samePhoto } from "@/lib/studio/same-photo";
 import { agreeAndStart, deleteStudioSet, itsARealPhoto, looksLikeMeNow, removeStudioPhoto } from "./actions";
@@ -18,12 +19,14 @@ type Props = { folder: string | null; photos: Photo[]; setsLeft: number; failed:
 
 const FACING = { front: "facing you", three_quarter: "turned halfway", side: "side", back: "back" } as const;
 const FRAMING = { full: "Head to feet", waist_up: "Waist up", face: "Face" } as const;
+const EARS: Array<[Hearing, string]> = [["none", "No"], ["left", "Left ear"], ["right", "Right ear"], ["both", "Both ears"]];
 const OFFLINE = "Couldn't reach Valette. Check your connection and try again.";
 
 export default function StudioPhotos({ folder, photos, setsLeft, failed }: Props) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [agreed, setAgreed] = useState(false);
+  const [hearing, setHearing] = useState<Hearing>("none");
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -56,7 +59,7 @@ export default function StudioPhotos({ folder, photos, setsLeft, failed }: Props
   };
 
   const start = async (): Promise<string[]> => {
-    const res = await fetch("/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "start" }) });
+    const res = await fetch("/api/studio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "start", hearing }) });
     if (res.ok) return [];
     const { error } = (await res.json().catch(() => ({}))) as { error?: string };
     return [error ?? "We couldn't start your pictures. Try again."];
@@ -202,6 +205,20 @@ export default function StudioPhotos({ folder, photos, setsLeft, failed }: Props
         {!busy && !unread && !missing.length && guessed.length > 0 && <p className="text-sm text-stone-600">Optional: with no {guessed.join(" or ")} photo, we&apos;ll have to guess what you look like from there.</p>}
 
         {!busy && !errors.length && failed && !missing.length && <Notice tone="warn">Your last try didn&apos;t make any pictures, so it didn&apos;t count as one of your sets. Try again.</Notice>}
+
+        {!unread && !missing.length && setsLeft > 0 && (
+          <div className="space-y-2">
+            <p className="text-[15px] font-medium text-stone-800">Do you wear a hearing aid?</p>
+            <ChipGroup label="Do you wear a hearing aid?">
+              {EARS.map(([value, label]) => (
+                <ChipButton key={value} selected={hearing === value} disabled={!!busy} onClick={() => setHearing(value)}>
+                  {label}
+                </ChipButton>
+              ))}
+            </ChipGroup>
+            <p className="text-sm text-stone-600">It may not show from the front, so we ask to get your side and back pictures right. We delete your answer with the set.</p>
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {!unread && !missing.length && setsLeft > 0 && (

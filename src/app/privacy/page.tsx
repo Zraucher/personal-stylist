@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         <div className="max-w-[65ch] space-y-8">
           <div className="space-y-2">
             <h1 className="font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.03em]">privacy</h1>
-            <p className="text-stone-500">Last updated December 24, 2026</p>
+            <p className="text-stone-500">Last updated December 30, 2026</p>
           </div>
           <section className="space-y-2">
             <p className="text-stone-700">Valette is a private, invite-only styling app. This page explains what we keep about you, why, and how to get it changed or deleted. Questions or requests: <a className="font-semibold underline underline-offset-2" href="mailto:hello@myvalette.com">hello@myvalette.com</a>.</p>
@@ -40,8 +40,9 @@ export default function PrivacyPage() {
               <li>If you vote on a friend&apos;s look: the first name you type is saved in your own browser so you don&apos;t have to type it again. It stays on your device, and clearing your browser&apos;s site data removes it.</li>
               <li>If you turn on notifications: a device address from your browser, used only to send you Valette notifications.</li>
               <li>If you tap See it on me: we send your full-body Profile photo and the outfit&apos;s piece photos to make a picture of you wearing it, and keep that picture with your private photos.</li>
+              <li>If you use Make my photos: the photos of you that you add there, and the full-body pictures we make from them. We check each photo for what it shows (such as front or side, how clear it is, whether anyone else is in it, and whether anyone looks under 18). We don&apos;t measure your face or use the photos to work out who you are. If you tell us you wear a hearing aid, we use that only to make your pictures.</li>
               <li>If you connect Gmail: once a week we search for order emails and read those to find clothes you bought. We take out the links, addresses, phone numbers and card endings we recognize, then Claude picks out the pieces. We keep only the piece (name, brand, color, size, price, quantity, order date and store link) and the order number, so we don&apos;t show it twice. We never keep the email, and we can&apos;t send, change or delete your mail.</li>
-              <li>A running total of what your AI requests cost us each day (a dollar amount, not what you asked), so we can cap each person&apos;s daily use.</li>
+              <li>A running total of what your AI requests cost us each day (a dollar amount, not what you asked), and how many photos you had checked in Make my photos, so we can cap each person&apos;s daily use.</li>
             </ul>
           </section>
           <section className="space-y-2">
@@ -57,6 +58,7 @@ export default function PrivacyPage() {
               <li>Anthropic&apos;s Claude analyzes photos and writes suggestions. It receives only what each request needs and doesn&apos;t use it to train its models.</li>
               <li>AgentMail sends our emails: sign-in codes, invites and price alerts.</li>
               <li>Higgsfield, fal and FASHN make the See it on me pictures, only when you tap that button. They receive your full-body photo and the pieces&apos; photos only for that picture.</li>
+              <li>If you use Make my photos, Anthropic&apos;s Claude checks your photos and the finished pictures, and fal makes the pictures with image models from ByteDance and OpenAI. They receive the photos you add there and the pictures made from them. We tell fal not to save them.</li>
               <li>fal also takes the background out of a clothing photo when the background is too busy to remove on your device. It receives only that photo, only for that.</li>
               <li>Firecrawl and our own page reader fetch product pages you paste or that we suggest. They receive the link, not your details.</li>
               <li>Open-Meteo provides weather for your city, or for where you are if you let your browser share your location (rounded to about a kilometer). It receives the place, not who you are. We don&apos;t keep your location.</li>
@@ -79,10 +81,11 @@ export default function PrivacyPage() {
             <h2 className="font-display text-xl font-bold">How long we keep it</h2>
             <ul className="list-disc space-y-1 pl-5 text-stone-700">
               <li>Your account, profile, closet and photos: while your account is open. When you delete something in the app, it&apos;s gone right away.</li>
+              <li>Photos you add to Make my photos, your hearing aid answer, and any pictures you don&apos;t save: until you save your pictures to your Profile or delete the set. If you leave a set alone for 7 days, our next daily cleanup deletes it. Pictures you save stay on your Profile until you remove them.</li>
               <li>If you ask us to delete your account, we delete everything within 30 days.</li>
               <li>Waitlist emails: until we send your invite or you ask to leave. Once you&apos;re invited, your email stays on our invite list while your account is open.</li>
               <li>Gmail access: until you disconnect it on your Profile. Disconnecting deletes our access key and any found pieces you haven&apos;t added or skipped.</li>
-              <li>Daily AI cost totals: while your account is open, deleted with it.</li>
+              <li>Daily AI cost and photo check totals: while your account is open, deleted with it.</li>
               <li>Votes and comments on a shared look: until the person who shared it deletes the look or their account.</li>
               <li>Our providers may keep routine backups for a short time before they&apos;re overwritten.</li>
             </ul>

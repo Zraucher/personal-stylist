@@ -25,6 +25,7 @@ export async function POST() {
     const result = await checkPhotos(db, user.id, set.id);
     if (result === "ok") return NextResponse.json({ ok: true });
     if (result === "too_many") return fail(`Keep it to ${MAX_PHOTOS} photos. Remove a few, then check again.`, 422);
+    if (result === "daily_limit") return fail("That's more photos than we can check for you in one day. They're saved, so try again tomorrow, or remove a few.", 429);
     if (result === "minor") return fail("We can't use these photos. This tool is only for people 18 and older, and someone here looks younger. We've deleted the photos. If that's a mistake, start again with recent photos of you.", 422);
     return fail("We couldn't check every photo. Try again.", 502);
   } catch (err) {
