@@ -13,6 +13,15 @@ const garment = (path: string) => originalOf(path) ?? path;
 
 // Higgsfield's Grok Image takes 10 images; one is the body photo.
 const MAX_PIECES = 9;
+/** A side or back picture also sends the finished front one, so it has room for one piece fewer. */
+export const MAX_VIEW_PIECES = MAX_PIECES - 1;
+
+/** The other ways to see an outfit once its front picture is made. */
+export const VIEWS = ["side", "back"] as const;
+export type View = (typeof VIEWS)[number];
+/** Only the views the person has a photo for; null until that picture is made. */
+export type Views = Partial<Record<View, string | null>>;
+const SEEN: Record<View, string> = { side: "from the side", back: "from behind" };
 const LABEL: Record<string, string> = { dress: "dress", top: "top", bottom: "bottoms", layer: "layer, worn over the top or dress and under any jacket", outer: "jacket or outer layer, worn over everything else", shoes: "shoes", bag: "bag, carried", extra: "accessory" };
 
 /** "navy chinos": the piece in words, its color first unless the name already says it. */
@@ -45,14 +54,21 @@ export function tryOnSteps(pieces: TryOnPiece[]): TryOnStep[] {
   return [...steps.filter((s) => s.slot !== "extra"), ...steps.filter((s) => s.slot === "extra")].slice(0, MAX_PIECES);
 }
 
-/** The instruction for the image model; image 1 is the person, then the pieces in order. */
-export const tryOnPrompt = (steps: TryOnStep[]) => {
+/** The instruction for the image model; image 1 is the person, then the pieces in order, then (for a side or back view) the finished front picture. */
+export const tryOnPrompt = (steps: TryOnStep[], view?: View) => {
   let image = 1;
   return [
     "Virtual try-on. Image 1 is the person. Keep their face, hair, skin tone, body shape, pose, background and lighting exactly the same.",
     "Dress them in these pieces, replacing what they wear now:",
     ...steps.map((s) => (s.path ? `Image ${++image}: the ${LABEL[s.slot] ?? "piece"}.` : `No image for the ${LABEL[s.slot] ?? "piece"}: use plain "${s.text}".`)),
     "Match each piece's exact color, pattern, fabric and details. Realistic fit, drape and folds, as if photographed wearing them. Add no other clothing, text or logos.",
+    ...(view
+      ? [
+          `Image 1 is taken ${SEEN[view]}: keep that exact angle and do not turn the person.`,
+          `Image ${++image} shows the same person already wearing this outfit from the front. Match its colors, fit, lengths, and how each piece is worn (tucked or loose, open or closed), but not its pose or angle.`,
+        ]
+      : []),
+    ...(view === "back" ? ["Show the back of every piece. Front details such as buttons, zips, ties and chest logos must not appear on the back; where no image shows the back, keep it plain."] : []),
   ].join(" ");
 };
 

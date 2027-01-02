@@ -43,7 +43,7 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
   },
   {
     q: "How does See it on me work?",
-    a: "Add a full-body Front photo in Profile (head to feet, plain background, arms relaxed). Then open See it as one picture on any outfit and tap See it on me. We dress your photo in the outfit's top, bottom, dress and jacket; shoes and bags don't show yet. It takes up to a minute, and you get 10 a day.",
+    a: "Add a full-body Front photo in Profile (head to feet, plain background, arms relaxed). Then open See it as one picture on any outfit and tap See it on me. We dress your photo in the whole outfit, shoes and bag included. With a full-body side or back photo in Profile, you can then tap Side or Back; the backs of your clothes are our best guess. Each picture takes up to a minute, and you get 10 a day.",
   },
   {
     q: "How do I delete my account?",

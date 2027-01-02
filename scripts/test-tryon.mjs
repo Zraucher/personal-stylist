@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tryOnPath, tryOnPrompt, tryOnSteps } from "../src/lib/tryon/steps.ts";
+import { MAX_VIEW_PIECES, tryOnPath, tryOnPrompt, tryOnSteps } from "../src/lib/tryon/steps.ts";
 
 const p = (id, category, image_path = `${id}.jpg`, subcategory = null) => ({ id, category, subcategory, image_path });
 
@@ -51,6 +51,17 @@ test("prompt numbers the images after the body photo", () => {
   const prompt = tryOnPrompt(tryOnSteps([p("jeans", "bottom"), p("shoe", "shoes")]));
   assert.match(prompt, /Image 1 is the person/);
   assert.match(prompt, /Image 2: the bottoms\. Image 3: the shoes\./);
+});
+
+test("a side or back view keeps its angle and matches the front picture, sent last", () => {
+  const s = tryOnSteps([p("tee", "top"), { ...p("c", "bottom", null), name: "Chinos" }, p("shoe", "shoes")]);
+  const side = tryOnPrompt(s, "side");
+  assert.match(side, /Image 1 is taken from the side/);
+  assert.match(side, /Image 4 shows the same person already wearing this outfit from the front/);
+  assert.doesNotMatch(side, /Show the back/);
+  assert.match(tryOnPrompt(s, "back"), /from behind.*Show the back of every piece/);
+  assert.doesNotMatch(tryOnPrompt(s), /from the front|from behind/);
+  assert.equal(MAX_VIEW_PIECES + 2, 10); // body, pieces and the front picture: the model's limit
 });
 
 test("cache path is stable, per user, and changes with the pieces", () => {

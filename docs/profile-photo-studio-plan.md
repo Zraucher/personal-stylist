@@ -272,7 +272,7 @@ Privacy and terms wording, email to Val, then Val runs it from a phone. Fix what
 **Done when:** Val finishes a set without help and says it looks like her own photos would.
 
 ### Later, if wanted
-- "See it on me" from the side and back. This is what makes the other 7 angles useful; until then only the front is used.
+- ~~"See it on me" from the side and back~~ Built: Side and Back under a made front picture, matched to it, made on tap. The four angled pictures are still unused.
 - A drag-to-turn view of the 8 pictures
 - A choice of base outfit
 - Group photos, with a tap to choose the person

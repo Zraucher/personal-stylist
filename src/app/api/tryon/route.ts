@@ -5,15 +5,15 @@ import { overDailyLimit, recordSpend } from "@/lib/ai/budget";
 import { limitMessage, TRYON_USD } from "@/lib/ai/cost";
 import { CLOSET_BUCKET } from "@/lib/closet/images";
 import { higgsfieldEdit, type Made } from "@/lib/tryon/higgsfield";
-import { loadTryOn, signedPhoto, tryOnOn } from "@/lib/tryon/load";
-import { DAILY_TRYONS, tryOnPrompt } from "@/lib/tryon/steps";
+import { loadTryOn, signedPhoto, signedViews, tryOnOn } from "@/lib/tryon/load";
+import { DAILY_TRYONS, MAX_VIEW_PIECES, tryOnPrompt, VIEWS } from "@/lib/tryon/steps";
 
 // "See it on me": dresses the person's full-body Profile photo in the whole outfit (shoes, bag and accessories too)
-// in one call: on Higgsfield when its key is set, else Nano Banana 2 edit on fal.
+// in one call, or their side or back photo once the front picture is made: on Higgsfield when its key is set, else Nano Banana 2 edit on fal.
 export const maxDuration = 120;
 
 const FAL = "https://fal.run/fal-ai/nano-banana-2/edit";
-const Body = z.object({ itemIds: z.array(z.string().uuid()).min(1).max(12) });
+const Body = z.object({ itemIds: z.array(z.string().uuid()).min(1).max(12), view: z.enum(VIEWS).optional() });
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 async function falEdit(key: string, prompt: string, image_urls: string[]): Promise<Made> {
@@ -38,13 +38,22 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser();
   if (!user) return fail("You're signed out. Sign in again to try this on.", 401);
 
-  const { body, steps, out } = await loadTryOn(supabase, user.id, parsed.data.itemIds);
-  if (!body) return fail("Add a full-body photo (Front) in Profile first, then try again.", 409);
-  if (!out) return fail("We need a photo of at least one piece in this outfit to try it on.", 422);
+  const { body: front, steps: all, out: frontOut, views } = await loadTryOn(supabase, user.id, parsed.data.itemIds);
+  if (!front) return fail("Add a full-body photo (Front) in Profile first, then try again.", 409);
+  if (!frontOut) return fail("We need a photo of at least one piece in this outfit to try it on.", 422);
+
+  const { view } = parsed.data;
+  const target = view ? views[view] : { body: front, out: frontOut };
+  if (!target) return fail(`Add a full-body ${view} photo in Profile first, then try again.`, 409);
+  const { body, out } = target;
+  const steps = view ? all.slice(0, MAX_VIEW_PIECES) : all;
+  const answer = async (url: string | null) => NextResponse.json(view ? { url } : { url, views: await signedViews(supabase, views) });
 
   // Cached: the same photo and pieces were tried before.
   const cached = await signedPhoto(supabase, out);
-  if (cached) return NextResponse.json({ url: cached });
+  if (cached) return answer(cached);
+  // The side and back are matched to the front picture, so it comes first.
+  if (view && !(await signedPhoto(supabase, frontOut))) return fail("Make the front picture first, then try this view.", 422);
 
   // shortcut: counts today's pictures in storage (UTC day), no table; a usage table is the upgrade once it's paid.
   const { data: done } = await supabase.storage.from(CLOSET_BUCKET).list(`${user.id}/tryon`, { limit: 100, sortBy: { column: "created_at", order: "desc" } });
@@ -53,9 +62,9 @@ export async function POST(req: NextRequest) {
     return fail(`That's ${DAILY_TRYONS} try-ons today. More tomorrow.`, 429);
   if (await overDailyLimit()) return fail(limitMessage(), 429);
 
-  const urls = await Promise.all([body, ...steps.flatMap((s) => s.path ?? [])].map((p) => signedPhoto(supabase, p)));
+  const urls = await Promise.all([body, ...steps.flatMap((s) => s.path ?? []), ...(view ? [frontOut] : [])].map((p) => signedPhoto(supabase, p)));
   if (urls.some((u) => !u)) return fail("Couldn't open one of the photos. Try again.", 500);
-  const prompt = tryOnPrompt(steps);
+  const prompt = tryOnPrompt(steps, view);
   const { url: made, charged, detail } = hf ? await higgsfieldEdit(hf, prompt, urls as string[]) : await falEdit(fal!, prompt, urls as string[]);
   if (charged) await recordSpend(TRYON_USD);
   if (!made) {
@@ -67,5 +76,5 @@ export async function POST(req: NextRequest) {
   if (!img) return fail("We couldn't make the picture this time. Try again.", 502);
   const { error } = await supabase.storage.from(CLOSET_BUCKET).upload(out, img, { contentType: img.type || "image/png", upsert: true });
   if (error) return fail("Couldn't save the picture. Try again.", 500);
-  return NextResponse.json({ url: await signedPhoto(supabase, out) });
+  return answer(await signedPhoto(supabase, out));
 }

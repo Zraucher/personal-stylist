@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ItemPlaceholder from "@/lib/closet/placeholder";
 import { layout, type Box, type MockupMode } from "@/lib/outfit/mockup";
+import type { View, Views } from "@/lib/tryon/steps";
 import { Button } from "./Button";
+import { ChipButton, ChipGroup } from "./Chip";
 import { Segmented } from "./Segmented";
 import { cx } from "./cx";
 import type { StripItem } from "./Outfit";
@@ -74,9 +76,15 @@ const SaveIcon = () => (
   </svg>
 );
 
-/** The picture of the person wearing the outfit: `url` null until it's made. */
-export type OnMe = { url: string | null; needsPhoto: boolean };
-type Made = { url?: string; error?: string; needsPhoto?: boolean };
+/** The picture of the person wearing the outfit: `url` null until it's made. `views`: the side and back, for the photos they have. */
+export type OnMe = { url: string | null; views?: Views; needsPhoto: boolean };
+type Made = { url?: string; views?: Views; error?: string; needsPhoto?: boolean };
+type Angle = "front" | View;
+const ANGLES: Array<{ value: Angle; label: string; seen: string }> = [
+  { value: "front", label: "Front", seen: "" },
+  { value: "side", label: "Side", seen: ", from the side" },
+  { value: "back", label: "Back", seen: ", from behind" },
+];
 
 const pictureKey = (items: StripItem[]) => items.map((i) => i.id).join();
 const making = new Map<string, Promise<Made>>();
@@ -84,16 +92,16 @@ const making = new Map<string, Promise<Made>>();
  * Make the picture on our server; one already made comes straight back, free. Leaving the page and returning joins the same call.
  * shortcut: reloading mid-way can pay for a second picture (10 a day at most); a saved "being made" mark is the upgrade.
  */
-function makeOnMe(items: StripItem[]): Promise<Made> {
+function makeOnMe(items: StripItem[], angle: Angle): Promise<Made> {
   const ids = items.map((i) => i.id);
-  const key = pictureKey(items);
+  const key = `${pictureKey(items)}|${angle}`;
   const running = making.get(key);
   if (running) return running;
   const call = (async (): Promise<Made> => {
     try {
-      const res = await fetch("/api/tryon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemIds: ids }) });
-      const json = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      return json.url ? { url: json.url } : { error: json.error ?? "We couldn't make the picture. Try again.", needsPhoto: res.status === 409 };
+      const res = await fetch("/api/tryon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemIds: ids, view: angle === "front" ? undefined : angle }) });
+      const json = (await res.json().catch(() => ({}))) as { url?: string; views?: Views; error?: string };
+      return json.url ? { url: json.url, views: json.views } : { error: json.error ?? "We couldn't make the picture. Try again.", needsPhoto: res.status === 409 };
     } catch {
       return { error: "We couldn't make the picture. Check your connection and try again." };
     } finally {
@@ -102,6 +110,67 @@ function makeOnMe(items: StripItem[]): Promise<Made> {
   })();
   making.set(key, call);
   return call;
+}
+
+/** The pictures of the person in this outfit: which are made, which one shows, and making another. */
+function useOnMe(items: StripItem[], start?: OnMe | null) {
+  const key = pictureKey(items);
+  const [urls, setUrls] = useState<Partial<Record<Angle, string | null>>>({ ...start?.views, front: start?.url });
+  const [angle, setAngle] = useState<Angle>("front");
+  const [busy, setBusy] = useState<Angle | null>(() => ANGLES.find((a) => making.has(`${key}|${a.value}`))?.value ?? null);
+  const [failed, setFailed] = useState<Made | null>(null);
+  const finish = (a: Angle, r: Made) => {
+    setBusy(null);
+    if (!r.url) return setFailed(r);
+    setUrls((u) => ({ ...u, ...r.views, [a]: r.url }));
+    setAngle(a);
+  };
+  // Back on the page while a picture is still being made: wait for it instead of offering to pay for another.
+  useEffect(() => {
+    let live = true;
+    for (const { value } of ANGLES) making.get(`${key}|${value}`)?.then((r) => live && finish(value, r));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  const make = (a: Angle) => {
+    setBusy(a);
+    setFailed(null);
+    makeOnMe(items, a).then((r) => finish(a, r));
+  };
+  const shown = urls.front ? (urls[angle] ?? urls.front) : undefined;
+  return { urls, angle, setAngle, busy, failed, make, shown, alt: `You wearing ${items.map((i) => i.name).join(", ")}${ANGLES.find((a) => a.value === angle)!.seen}` };
+}
+
+/** Under a made picture: turn to the side or back. One not made yet is made when it's tapped. */
+function Turn({ me }: { me: ReturnType<typeof useOnMe> }) {
+  const choices = ANGLES.filter((a) => a.value in me.urls);
+  const toMake = choices.filter((a) => !me.urls[a.value]).map((a) => a.label);
+  return (
+    <div className="space-y-2 text-center text-xs text-stone-600">
+      {choices.length > 1 && (
+        <ChipGroup label="View" className="justify-center">
+          {choices.map(({ value, label }) => (
+            <ChipButton key={value} selected={me.angle === value} aria-busy={me.busy === value || undefined} disabled={!!me.busy && !me.urls[value]} onClick={() => (me.urls[value] ? me.setAngle(value) : me.make(value))}>
+              {label}
+            </ChipButton>
+          ))}
+        </ChipGroup>
+      )}
+      <div aria-live="polite" className="space-y-2">
+        {me.busy ? (
+          <p>Making the {me.busy} view… (up to a minute)</p>
+        ) : me.failed ? (
+          <p role="alert" className="text-sm">
+            {me.failed.error} {me.failed.needsPhoto && <AddPhoto />}
+          </p>
+        ) : (
+          toMake.length > 0 && <p>Tap {toMake.join(" or ")} to see it from there. Each takes up to a minute.</p>
+        )}
+        <p>Made with AI, so fit and color can differ a little.{me.angle === "back" && " The backs of your clothes are our best guess."}</p>
+      </div>
+    </div>
+  );
 }
 
 const AddPhoto = () => (
@@ -118,18 +187,8 @@ const AddPhoto = () => (
 export function OutfitMockup({ items, className, initialMode = "flatlay", me }: { items: StripItem[]; className?: string; initialMode?: MockupMode; me?: OnMe | null }) {
   const [view, setView] = useState<MockupMode | "me">(me ? "me" : initialMode);
   const mode = view === "me" ? "ghost" : view;
-  const key = pictureKey(items);
-  const [worn, setWorn] = useState<Made & { busy: boolean }>({ busy: !!me && !me.url && making.has(key), url: me?.url ?? undefined });
-  const pictured = view === "me" ? worn.url : undefined;
-  // Back on the page while the picture is still being made: wait for it instead of offering to pay for another.
-  useEffect(() => {
-    if (!me || me.url) return;
-    let live = true;
-    making.get(key)?.then((r) => live && setWorn({ busy: false, ...r }));
-    return () => {
-      live = false;
-    };
-  }, [key, me]);
+  const worn = useOnMe(items, me);
+  const pictured = view === "me" ? worn.shown : undefined;
   const boxes = layout(items, mode);
   const left = boxes.filter((b) => !b).length;
   const [busy, setBusy] = useState(false);
@@ -176,7 +235,7 @@ export function OutfitMockup({ items, className, initialMode = "flatlay", me }: 
       />
       {pictured ? (
         // eslint-disable-next-line @next/next/no-img-element -- a signed private URL
-        <img src={pictured} alt={`You wearing ${items.map((i) => i.name).join(", ")}`} className="mx-auto aspect-[4/5] w-full max-w-sm rounded-card bg-inset object-contain ring-1 ring-line" />
+        <img src={pictured} alt={worn.alt} className="mx-auto aspect-[4/5] w-full max-w-sm rounded-card bg-inset object-contain ring-1 ring-line" />
       ) : (
         <div
           ref={board}
@@ -214,27 +273,23 @@ export function OutfitMockup({ items, className, initialMode = "flatlay", me }: 
           })}
         </div>
       )}
-      {view === "me" && (
+      {pictured && <Turn me={worn} />}
+      {view === "me" && !pictured && (
         <div aria-live="polite" className="text-center text-sm text-stone-600">
           {worn.busy ? (
             <p>Dressing you in this outfit… (up to a minute)</p>
-          ) : worn.url ? (
-            <p className="text-xs">Made with AI, so fit and color can differ a little.</p>
-          ) : me?.needsPhoto || worn.needsPhoto ? (
+          ) : me?.needsPhoto || worn.failed?.needsPhoto ? (
             <p>
               Want to see it on you? Add a full-body photo. <AddPhoto />
             </p>
           ) : (
             <div className="space-y-2">
-              {worn.error ? <p role="alert">{worn.error}</p> : <p>Happy with the pieces? See the outfit on you.</p>}
+              {worn.failed ? <p role="alert">{worn.failed.error}</p> : <p>Happy with the pieces? See the outfit on you.</p>}
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
-                onClick={() => {
-                  setWorn({ busy: true });
-                  makeOnMe(items).then((r) => setWorn({ busy: false, ...r }));
-                }}
+                onClick={() => worn.make("front")}
               >
                 See it on me
               </Button>
@@ -260,27 +315,26 @@ export function OutfitMockup({ items, className, initialMode = "flatlay", me }: 
 
 /** "See it on me": the outfit on the person's full-body Profile photo, made on our server. */
 function TryOn({ items }: { items: StripItem[] }) {
-  const [state, setState] = useState<Made & { busy: boolean }>({ busy: false });
-  const run = async () => {
-    setState({ busy: true });
-    setState({ busy: false, ...(await makeOnMe(items)) });
-  };
+  const me = useOnMe(items);
   return (
-    <div className="space-y-2 pt-3" aria-live="polite">
-      {state.url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a signed private URL
-        <img src={state.url} alt={`You wearing ${items.map((i) => i.name).join(", ")}`} className="mx-auto aspect-[2/3] w-full max-w-sm rounded-card object-cover ring-1 ring-line" />
+    <div className="space-y-2 pt-3">
+      {me.shown ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a signed private URL */}
+          <img src={me.shown} alt={me.alt} className="mx-auto aspect-[2/3] w-full max-w-sm rounded-card object-cover ring-1 ring-line" />
+          <Turn me={me} />
+        </>
       ) : (
         <div className="flex justify-center">
-          <Button type="button" size="sm" variant="secondary" disabled={state.busy} aria-busy={state.busy || undefined} onClick={run}>
-            {state.busy ? "Dressing you… (up to a minute)" : "See it on me"}
+          <Button type="button" size="sm" variant="secondary" disabled={!!me.busy} aria-busy={!!me.busy || undefined} onClick={() => me.make("front")}>
+            {me.busy ? "Dressing you… (up to a minute)" : "See it on me"}
           </Button>
         </div>
       )}
-      {state.error && (
+      {me.failed && !me.shown && (
         <p role="alert" className="text-center text-sm text-stone-700">
-          {state.error}
-          {state.needsPhoto && (
+          {me.failed.error}
+          {me.failed.needsPhoto && (
             <>
               {" "}
               <AddPhoto />
@@ -303,7 +357,8 @@ export function OutfitPicture({ items, className }: { items: StripItem[]; classN
         See it as one picture
       </summary>
       <OutfitMockup items={items} className="pt-3" />
-      <TryOn items={items} />
+      {/* A swapped piece is a different picture. */}
+      <TryOn key={pictureKey(items)} items={items} />
     </details>
   );
 }
